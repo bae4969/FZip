@@ -307,4 +307,72 @@
         <Setter Property="CornerRadius" Value="12"/>
         <Setter Property="Padding" Value="14"/>
     </Style>
+
+    <!-- design.onulkit.com .tv-tip ToolTip Style -->
+    <Style TargetType="ToolTip">
+        <Setter Property="Background" Value="{DynamicResource BaeSurfaceAlt}"/>
+        <Setter Property="Foreground" Value="{DynamicResource BaeTextMuted}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BaeBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="9,6"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontFamily" Value="Segoe UI Variable Text, Malgun Gothic, Segoe UI"/>
+        <Setter Property="HasDropShadow" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToolTip">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="6"
+                            Padding="{TemplateBinding Padding}"
+                            Margin="6"
+                            MaxWidth="290">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="12" ShadowDepth="4" Opacity="0.35" Color="#000000"/>
+                        </Border.Effect>
+                        <TextBlock Text="{TemplateBinding Content}"
+                                   Foreground="{TemplateBinding Foreground}"
+                                   TextWrapping="Wrap"
+                                   LineHeight="17"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- design.onulkit.com 14px Info Mark (instant hover tooltip, no TMI inline copy) -->
+    <Style x:Key="InfoMark" TargetType="Control">
+        <Setter Property="Foreground" Value="{DynamicResource BaeTextDim}"/>
+        <Setter Property="Width" Value="20"/>
+        <Setter Property="Height" Value="20"/>
+        <Setter Property="Cursor" Value="Help"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="ToolTipService.InitialShowDelay" Value="0"/>
+        <Setter Property="ToolTipService.BetweenShowDelay" Value="0"/>
+        <Setter Property="ToolTipService.ShowDuration" Value="15000"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Control">
+                    <Border Background="Transparent" CornerRadius="10" Padding="3">
+                        <Viewbox Width="14" Height="14">
+                            <Canvas Width="24" Height="24">
+                                <Ellipse Width="20" Height="20" Canvas.Left="2" Canvas.Top="2"
+                                         Stroke="{TemplateBinding Foreground}" StrokeThickness="2" Fill="Transparent"/>
+                                <Line X1="12" Y1="16" X2="12" Y2="12"
+                                      Stroke="{TemplateBinding Foreground}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <Ellipse Width="2.2" Height="2.2" Canvas.Left="10.9" Canvas.Top="7.2"
+                                         Fill="{TemplateBinding Foreground}"/>
+                            </Canvas>
+                        </Viewbox>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource BaeTextPrimary}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 </ResourceDictionary>

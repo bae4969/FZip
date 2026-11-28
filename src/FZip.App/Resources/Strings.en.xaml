@@ -117,4 +117,6 @@
     <sys:String x:Key="OptOpenFolderAfter">Open destination folder after extraction</sys:String>
     <sys:String x:Key="OptEncoding">ZIP Filename Encoding</sys:String>
     <sys:String x:Key="EncAuto">Auto-detect (UTF-8 / CP949 / Shift-JIS)</sys:String>
+    <sys:String x:Key="TipEncoding">Inspects ZIP headers automatically to prevent mojibake for Korean (CP949), Japanese (Shift-JIS), and UTF-8.</sys:String>
+    <sys:String x:Key="LabelConfigFile">Portable Config</sys:String>
 </ResourceDictionary>

@@ -41,8 +41,10 @@ public partial class SettingsDialog : Window
         };
 
         LicenseBox.Text = SevenZipLocator.ReadThirdPartyLicenseText();
-        ConfigPathText.Text = SettingsService.GetSettingsFilePath();
-        CurrentVersionText.Text = $"FZip {UpdateService.GetCurrentVersionString()}";
+        ConfigPathInfoMark.ToolTip = SettingsService.GetSettingsFilePath();
+        var verStr = UpdateService.GetCurrentVersionString();
+        HeaderVersionText.Text = verStr;
+        CurrentVersionText.Text = $"FZip {verStr}";
         _initializing = false;
 
         ApplyActiveTab("General");
@@ -142,15 +144,21 @@ public partial class SettingsDialog : Window
         await RefreshIntegrationStatusAsync();
     }
 
+    private void ShowIntegrationFeedback(string message)
+    {
+        IntegrationFeedbackText.Text = message;
+        IntegrationFeedbackText.Visibility = string.IsNullOrWhiteSpace(message) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private async void OnRegisterAssoc(object sender, RoutedEventArgs e)
     {
         try
         {
             FileAssociationService.Register(CurrentExePath);
             await RefreshIntegrationStatusAsync();
-            IntegrationFeedbackText.Text = LocalizationManager.CurrentLanguage == "ko"
+            ShowIntegrationFeedback(LocalizationManager.CurrentLanguage == "ko"
                 ? "확장자가 등록되었습니다. 이미 다른 앱에 고정된 확장자(.zip 등)는 '기본 앱' 버튼에서 지정해 주세요."
-                : "Extensions registered. Use 'Default Apps' for extensions already locked to another app.";
+                : "Extensions registered. Use 'Default Apps' for extensions already locked to another app.");
         }
         catch (Exception ex)
         {
@@ -162,9 +170,9 @@ public partial class SettingsDialog : Window
     {
         FileAssociationService.Unregister();
         await RefreshIntegrationStatusAsync();
-        IntegrationFeedbackText.Text = LocalizationManager.CurrentLanguage == "ko"
+        ShowIntegrationFeedback(LocalizationManager.CurrentLanguage == "ko"
             ? "확장자 연결이 해제되었습니다."
-            : "File associations removed.";
+            : "File associations removed.");
     }
 
     private void OnOpenDefaultApps(object sender, RoutedEventArgs e) =>
@@ -174,32 +182,32 @@ public partial class SettingsDialog : Window
     {
         LegacyContextMenuService.Register(CurrentExePath, LocalizationManager.CurrentLanguage == "ko");
         await RefreshIntegrationStatusAsync();
-        IntegrationFeedbackText.Text = LocalizationManager.CurrentLanguage == "ko"
+        ShowIntegrationFeedback(LocalizationManager.CurrentLanguage == "ko"
             ? "구형 우클릭 메뉴가 등록되었습니다."
-            : "Classic context menu registered.";
+            : "Classic context menu registered.");
     }
 
     private async void OnUnregisterLegacy(object sender, RoutedEventArgs e)
     {
         LegacyContextMenuService.Unregister();
         await RefreshIntegrationStatusAsync();
-        IntegrationFeedbackText.Text = LocalizationManager.CurrentLanguage == "ko"
+        ShowIntegrationFeedback(LocalizationManager.CurrentLanguage == "ko"
             ? "구형 우클릭 메뉴가 해제되었습니다."
-            : "Classic context menu removed.";
+            : "Classic context menu removed.");
     }
 
     private async void OnRegisterWin11(object sender, RoutedEventArgs e)
     {
         BtnRegWin11.IsEnabled = false;
-        IntegrationFeedbackText.Text = LocalizationManager.CurrentLanguage == "ko"
+        ShowIntegrationFeedback(LocalizationManager.CurrentLanguage == "ko"
             ? "Windows 11 신형 메뉴 등록 중..."
-            : "Registering Win11 modern menu...";
+            : "Registering Win11 modern menu...");
         try
         {
             var res = await Win11ContextMenuService.RegisterAsync(CurrentExePath, LocalizationManager.CurrentLanguage == "ko");
             LegacyContextMenuService.Register(CurrentExePath, LocalizationManager.CurrentLanguage == "ko");
             await RefreshIntegrationStatusAsync();
-            IntegrationFeedbackText.Text = res.Message;
+            ShowIntegrationFeedback(res.Message);
             if (!res.Success)
                 MessageBox.Show(this, res.Message, "FZip", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -216,7 +224,7 @@ public partial class SettingsDialog : Window
         {
             var res = await Win11ContextMenuService.UnregisterAsync();
             await RefreshIntegrationStatusAsync();
-            IntegrationFeedbackText.Text = res.Message;
+            ShowIntegrationFeedback(res.Message);
         }
         finally
         {
@@ -240,6 +248,7 @@ public partial class SettingsDialog : Window
     {
         BtnCheckUpdate.IsEnabled = false;
         BtnInstallUpdate.Visibility = Visibility.Collapsed;
+        UpdateStatusText.Visibility = Visibility.Visible;
         UpdateStatusText.Foreground = (Brush)FindResource("BaeTextMuted");
         UpdateStatusText.Text = LocalizationManager.Get("UpdateChecking");
 

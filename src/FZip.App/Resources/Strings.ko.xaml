@@ -117,4 +117,6 @@
     <sys:String x:Key="OptOpenFolderAfter">압축 해제 후 대상 폴더 열기</sys:String>
     <sys:String x:Key="OptEncoding">ZIP 파일명 인코딩</sys:String>
     <sys:String x:Key="EncAuto">자동 판별 (UTF-8 / CP949 / Shift-JIS)</sys:String>
+    <sys:String x:Key="TipEncoding">ZIP 헤더를 자동 분석해 한글(CP949)·일본어(Shift-JIS)·UTF-8 파일명 깨짐을 방지합니다.</sys:String>
+    <sys:String x:Key="LabelConfigFile">포터블 설정</sys:String>
 </ResourceDictionary>
