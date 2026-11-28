@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FZip.App/FZip.App.csproj" />
+    <Project Path="src/FZip.Core/FZip.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FZip.Tests/FZip.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,19 @@
+CLAUDE.md
+AGENTS.md
+.claude
+.agents/
+.codex/hooks.json
+temp/
+
+# .NET & IDE build artifacts
+bin/
+obj/
+dist/
+.vs/
+*.user
+*.suo
+*.log
+
+# External / generated binary assets (rebuilt automatically in CI/local scripts)
+assets/7zip/
+assets/shell/
