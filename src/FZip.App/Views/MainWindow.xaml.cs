@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using FZip.App.Services;
 using FZip.Core.Config;
 using FZip.Core.Engine;
@@ -22,8 +23,11 @@ public sealed class ArchiveRowItem : ISortableArchiveRow
     public long PackedSize { get; init; }
     public DateTime? Modified { get; init; }
     public bool IsEncrypted { get; init; }
+    public ImageSource? FileIcon { get; init; }
 
     public string IconGlyph => IsParentLink ? "↩" : IsDirectory ? "📁" : "📄";
+    public Visibility IconImageVisibility => FileIcon != null ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility IconGlyphVisibility => FileIcon == null ? Visibility.Visible : Visibility.Collapsed;
     public FontWeight NameWeight => IsDirectory ? FontWeights.Medium : FontWeights.Normal;
     public Visibility EncryptedVisibility => IsEncrypted ? Visibility.Visible : Visibility.Collapsed;
     public string SizeText => IsDirectory || IsParentLink ? "" : FormatHelper.FormatBytes(Size);
@@ -125,7 +129,8 @@ public partial class MainWindow : Window
                         Size = e.Size,
                         PackedSize = e.PackedSize,
                         Modified = e.Modified,
-                        IsEncrypted = e.IsEncrypted
+                        IsEncrypted = e.IsEncrypted,
+                        FileIcon = ShellIconService.GetIcon(e.Name, e.IsDirectory, isParentLink: false)
                     });
                 }
             }
@@ -170,7 +175,8 @@ public partial class MainWindow : Window
                             DisplayName = dirName,
                             TypeLabel = ArchiveRowSorter.GetFileTypeLabel(dirName, isDirectory: true, isParentLink: false, ko),
                             IsDirectory = true,
-                            Modified = e.Modified
+                            Modified = e.Modified,
+                            FileIcon = ShellIconService.GetIcon(dirName, isDirectory: true, isParentLink: false)
                         });
                     }
                 }
@@ -185,7 +191,8 @@ public partial class MainWindow : Window
                             DisplayName = remainder,
                             TypeLabel = ArchiveRowSorter.GetFileTypeLabel(remainder, isDirectory: true, isParentLink: false, ko),
                             IsDirectory = true,
-                            Modified = e.Modified
+                            Modified = e.Modified,
+                            FileIcon = ShellIconService.GetIcon(remainder, isDirectory: true, isParentLink: false)
                         });
                     }
                 }
@@ -200,7 +207,8 @@ public partial class MainWindow : Window
                         Size = e.Size,
                         PackedSize = e.PackedSize,
                         Modified = e.Modified,
-                        IsEncrypted = e.IsEncrypted
+                        IsEncrypted = e.IsEncrypted,
+                        FileIcon = ShellIconService.GetIcon(remainder, isDirectory: false, isParentLink: false)
                     });
                 }
             }

@@ -29,5 +29,7 @@
     <EmbeddedResource Include="..\..\assets\shell\FZipShell.msix" LogicalName="FZip.Resources.FZipShell.msix" Condition="Exists('..\..\assets\shell\FZipShell.msix')" />
     <EmbeddedResource Include="..\..\assets\shell\FZipShell.cer" LogicalName="FZip.Resources.FZipShell.cer" Condition="Exists('..\..\assets\shell\FZipShell.cer')" />
     <EmbeddedResource Include="..\..\assets\shell\AppxManifest.xml" LogicalName="FZip.Resources.AppxManifest.xml" Condition="Exists('..\..\assets\shell\AppxManifest.xml')" />
+    <!-- Per-extension archive icons for Explorer file associations -->
+    <EmbeddedResource Include="..\..\assets\icons\ext\*.ico" LogicalName="FZip.Resources.Icons.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

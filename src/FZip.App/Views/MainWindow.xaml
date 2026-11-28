@@ -166,10 +166,17 @@
                             </GridViewColumn.Header>
                             <GridViewColumn.CellTemplate>
                                 <DataTemplate>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding IconGlyph}" Margin="0,0,8,0" Width="18" TextAlignment="Center"/>
-                                        <TextBlock Text="{Binding DisplayName}" FontWeight="{Binding NameWeight}"/>
-                                        <TextBlock Text=" 🔒" Visibility="{Binding EncryptedVisibility}" Foreground="{DynamicResource BaeWarn}"/>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Grid Width="18" Height="16" Margin="0,0,8,0">
+                                            <Image Source="{Binding FileIcon}" Width="16" Height="16"
+                                                   RenderOptions.BitmapScalingMode="HighQuality"
+                                                   Visibility="{Binding IconImageVisibility}"/>
+                                            <TextBlock Text="{Binding IconGlyph}" Width="18" TextAlignment="Center"
+                                                       VerticalAlignment="Center"
+                                                       Visibility="{Binding IconGlyphVisibility}"/>
+                                        </Grid>
+                                        <TextBlock Text="{Binding DisplayName}" FontWeight="{Binding NameWeight}" VerticalAlignment="Center"/>
+                                        <TextBlock Text=" 🔒" Visibility="{Binding EncryptedVisibility}" Foreground="{DynamicResource BaeWarn}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </GridViewColumn.CellTemplate>
