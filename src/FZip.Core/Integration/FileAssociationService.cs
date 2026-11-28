@@ -73,9 +73,7 @@ public static class FileAssociationService
             assocKey.SetValue(ext, progId);
 
             using var extKey = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{ext}");
-            var current = extKey.GetValue(null) as string;
-            if (string.IsNullOrEmpty(current) || current.StartsWith(ProgIdPrefix, StringComparison.OrdinalIgnoreCase))
-                extKey.SetValue(null, progId);
+            extKey.SetValue(null, progId);
 
             using var openWith = extKey.CreateSubKey("OpenWithProgids");
             openWith.DeleteValue(ProgIdPrefix, throwOnMissingValue: false);
@@ -143,7 +141,14 @@ public static class FileAssociationService
 
     public static void OpenWindowsDefaultAppsSettings()
     {
-        Process.Start(new ProcessStartInfo("ms-settings:defaultapps") { UseShellExecute = true });
+        try
+        {
+            Process.Start(new ProcessStartInfo("ms-settings:defaultapps?registeredAppUser=FZip") { UseShellExecute = true });
+        }
+        catch
+        {
+            Process.Start(new ProcessStartInfo("ms-settings:defaultapps") { UseShellExecute = true });
+        }
     }
 
     private static string ResolveIconValueForExtension(string ext, string fallbackExePath)
