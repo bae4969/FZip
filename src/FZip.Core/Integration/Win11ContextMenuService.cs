@@ -150,6 +150,38 @@ public static class Win11ContextMenuService
 
     private static bool ExtractAsset(string fileName, string destPath)
     {
+        // Best-effort cleanup of previous .old files
+        try
+        {
+            var dir = Path.GetDirectoryName(destPath);
+            if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
+            {
+                foreach (var old in Directory.GetFiles(dir, "*.old"))
+                {
+                    try { File.Delete(old); } catch { }
+                }
+            }
+        }
+        catch { }
+
+        // If destination DLL is currently loaded in explorer.exe, rename it aside first (Windows permits renaming a loaded DLL)
+        if (File.Exists(destPath))
+        {
+            try
+            {
+                File.Delete(destPath);
+            }
+            catch
+            {
+                try
+                {
+                    var backup = $"{destPath}.{Guid.NewGuid():N}.old";
+                    File.Move(destPath, backup);
+                }
+                catch { }
+            }
+        }
+
         var asm = Assembly.GetEntryAssembly();
         if (asm != null)
         {

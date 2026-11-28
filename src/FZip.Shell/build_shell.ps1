@@ -40,7 +40,7 @@ try {
         Write-Host "[1/4] Compiling FZipShell.dll (x64 COM IExplorerCommand) with MSVC..."
         $objDir = Join-Path $stageDir 'obj'
         New-Item -ItemType Directory -Force -Path $objDir | Out-Null
-        & $clCmd.Source /nologo /LD /O2 /MT /std:c++17 /EHsc `
+        & $clCmd.Source /nologo /utf-8 /LD /O2 /MT /std:c++17 /EHsc `
             "/Fo$objDir\" $cppFile `
             /link "/DEF:$defFile" "/OUT:$dllOut" "/IMPLIB:$objDir\FZipShell.lib" `
             ole32.lib shell32.lib shlwapi.lib advapi32.lib uuid.lib

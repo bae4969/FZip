@@ -377,10 +377,10 @@ public:
     {
         if (!ppEnum) return E_POINTER;
         std::vector<IExplorerCommand*> items;
-        items.push_back(new FZipSubCommand(CLSID_FZipSub_Smart,    L"알아서 풀기",      L"Extract Smart",          L"--smart-extract",  true));
-        items.push_back(new FZipSubCommand(CLSID_FZipSub_Here,     L"여기에 풀기",      L"Extract Here",           L"--extract-here",   true));
-        items.push_back(new FZipSubCommand(CLSID_FZipSub_Folder,   L"하위 폴더에 풀기", L"Extract to Subfolder",   L"--extract-folder", true));
-        items.push_back(new FZipSubCommand(CLSID_FZipSub_Compress, L"FZip으로 압축...", L"Compress with FZip...",  L"--compress",       false));
+        items.push_back(new FZipSubCommand(CLSID_FZipSub_Smart,    L"\uC54C\uC544\uC11C \uD480\uAE30",          L"Extract Smart",          L"--smart-extract",  true));
+        items.push_back(new FZipSubCommand(CLSID_FZipSub_Here,     L"\uC5EC\uAE30\uC5D0 \uD480\uAE30",          L"Extract Here",           L"--extract-here",   true));
+        items.push_back(new FZipSubCommand(CLSID_FZipSub_Folder,   L"\uD558\uC704 \uD3F4\uB354\uC5D0 \uD480\uAE30", L"Extract to Subfolder",   L"--extract-folder", true));
+        items.push_back(new FZipSubCommand(CLSID_FZipSub_Compress, L"FZip\uC73C\uB85C \uC555\uCD95...",         L"Compress with FZip...",  L"--compress",       false));
         *ppEnum = new FZipEnumCommands(std::move(items));
         return S_OK;
     }
