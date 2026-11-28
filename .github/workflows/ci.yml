@@ -14,7 +14,7 @@ concurrency:
 
 permissions:
   contents: write
-  actions: read
+  actions: write
 
 jobs:
   build:
@@ -86,7 +86,7 @@ jobs:
           name: FZip-${{ github.event.pull_request.head.sha || github.sha }}
           path: dist/FZip.exe
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
 
       # ── PR 머지(closed + merged) 시점에만 실행: PR 빌드 artifact 재사용 → 태그 → GitHub Release ──
       - name: Download EXE from PR build
@@ -104,6 +104,9 @@ jobs:
             echo "Downloading $artifact_name from run_id=$run_id"
             mkdir -p dist
             gh run download "$run_id" -n "$artifact_name" -D dist
+            artifact_id=$(gh api "repos/${{ github.repository }}/actions/runs/$run_id/artifacts" \
+              --jq "[.artifacts[] | select(.name==\"$artifact_name\")][0].id // empty") || artifact_id=""
+            echo "artifact_id=$artifact_id" >> "$GITHUB_OUTPUT"
             echo "need_build=false" >> "$GITHUB_OUTPUT"
           else
             echo "No prior PR artifact found for head_sha=$head_sha — fallback to fresh build"
@@ -134,14 +137,15 @@ jobs:
       - name: Compute next tag (date + merge sha7, KST)
         id: tag
         if: github.event.pull_request.merged == true
-        shell: bash
+        shell: pwsh
         run: |
-          today=$(TZ=Asia/Seoul date +%Y.%m.%d)
-          sha="${{ github.event.pull_request.merge_commit_sha }}"
-          short_sha="${sha:0:7}"
-          new="v${today}-${short_sha}"
-          echo "new_tag=$new" >> "$GITHUB_OUTPUT"
-          echo "Next tag: $new"
+          $kst = [System.TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, 'Korea Standard Time')
+          $today = $kst.ToString('yyyy.MM.dd')
+          $sha = '${{ github.event.pull_request.merge_commit_sha }}'
+          $shortSha = $sha.Substring(0, 7)
+          $new = "v${today}-${shortSha}"
+          "new_tag=$new" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Next tag: $new"
 
       - name: Create and push tag
         if: github.event.pull_request.merged == true
@@ -174,3 +178,13 @@ jobs:
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cleanup consumed PR artifact
+        if: github.event.pull_request.merged == true && steps.dl.outputs.artifact_id != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/${{ steps.dl.outputs.artifact_id }}"
+          echo "Deleted consumed PR artifact id=${{ steps.dl.outputs.artifact_id }}"
