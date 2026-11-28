@@ -14,11 +14,15 @@ public sealed record UpdateCheckResult(
     bool IsUpdateAvailable,
     string ReleasePageUrl,
     string? ExeDownloadUrl,
-    string? ChecksumDownloadUrl);
+    string? ChecksumDownloadUrl,
+    string? ExpectedSha256 = null,
+    string? CurrentExeSha256 = null);
 
 /// <summary>
 /// Strictly manual (user-initiated) update checker & SHA-256 verified self-updater via GitHub Releases.
 /// Never runs in the background or on startup.
+/// Supports both SemVer tags (v1.0.7) and date+sha tags (v2026.11.29-a1b2c3d),
+/// using SHA-256 binary comparison against SHA256SUMS.txt for exact same-day merge detection.
 /// </summary>
 public static class UpdateService
 {
@@ -60,6 +64,40 @@ public static class UpdateService
         var c = new Version(current.Major, current.Minor, Math.Max(0, current.Build));
         var l = new Version(latest.Major, latest.Minor, Math.Max(0, latest.Build));
         return l > c;
+    }
+
+    /// <summary>
+    /// Determines whether an update is available, combining version comparison and SHA-256 hash comparison
+    /// so same-day date-tagged releases (e.g. v2026.11.29-aaa vs v2026.11.29-bbb) are handled accurately.
+    /// </summary>
+    public static bool EvaluateUpdateAvailable(
+        Version currentVersion,
+        Version latestVersion,
+        string? currentExeSha256,
+        string? expectedReleaseSha256)
+    {
+        // Exact binary match with latest release -> always up-to-date
+        if (!string.IsNullOrEmpty(currentExeSha256) &&
+            !string.IsNullOrEmpty(expectedReleaseSha256) &&
+            currentExeSha256.Equals(expectedReleaseSha256, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (IsNewerVersion(currentVersion, latestVersion))
+            return true;
+
+        // Same numeric version (e.g., two PR merges on the same date) with a different release hash
+        var c = new Version(currentVersion.Major, currentVersion.Minor, Math.Max(0, currentVersion.Build));
+        var l = new Version(latestVersion.Major, latestVersion.Minor, Math.Max(0, latestVersion.Build));
+        if (c == l &&
+            !string.IsNullOrEmpty(currentExeSha256) &&
+            !string.IsNullOrEmpty(expectedReleaseSha256))
+        {
+            return true;
+        }
+
+        return false;
     }
 
     public static string? ParseSha256ForFile(string checksumText, string fileName)
@@ -107,16 +145,32 @@ public static class UpdateService
             }
         }
 
+        string? expectedSha256 = null;
+        if (!string.IsNullOrWhiteSpace(checksumUrl))
+        {
+            try
+            {
+                var checksumText = await client.GetStringAsync(checksumUrl, ct);
+                expectedSha256 = ParseSha256ForFile(checksumText, "FZip.exe");
+            }
+            catch { /* Best-effort checksum prefetch */ }
+        }
+
+        var currentExeSha256 = await TryComputeCurrentExeSha256Async(ct);
         var current = GetCurrentVersion();
         var latest = ParseSemVer(tag);
+        bool updateAvailable = EvaluateUpdateAvailable(current, latest, currentExeSha256, expectedSha256);
+
         return new UpdateCheckResult(
             CurrentVersion: current,
             LatestTag: tag,
             LatestVersion: latest,
-            IsUpdateAvailable: IsNewerVersion(current, latest),
+            IsUpdateAvailable: updateAvailable,
             ReleasePageUrl: htmlUrl,
             ExeDownloadUrl: exeUrl,
-            ChecksumDownloadUrl: checksumUrl);
+            ChecksumDownloadUrl: checksumUrl,
+            ExpectedSha256: expectedSha256,
+            CurrentExeSha256: currentExeSha256);
     }
 
     public static bool CanWriteBesideExecutable(string exePath)
@@ -171,19 +225,20 @@ public static class UpdateService
                 }
             }
 
-            // Verify SHA-256 checksum if SHA256SUMS.txt is published with the release
-            if (!string.IsNullOrWhiteSpace(release.ChecksumDownloadUrl))
+            var expectedHash = release.ExpectedSha256;
+            if (string.IsNullOrEmpty(expectedHash) && !string.IsNullOrWhiteSpace(release.ChecksumDownloadUrl))
             {
                 var checksumText = await client.GetStringAsync(release.ChecksumDownloadUrl, ct);
-                var expectedHash = ParseSha256ForFile(checksumText, "FZip.exe");
-                if (!string.IsNullOrEmpty(expectedHash))
-                {
-                    await using var fs = new FileStream(stagedPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-                    var actualBytes = await SHA256.HashDataAsync(fs, ct);
-                    var actualHash = Convert.ToHexString(actualBytes).ToLowerInvariant();
-                    if (!actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidDataException($"SHA-256 verification failed.\nExpected: {expectedHash}\nActual: {actualHash}");
-                }
+                expectedHash = ParseSha256ForFile(checksumText, "FZip.exe");
+            }
+
+            if (!string.IsNullOrEmpty(expectedHash))
+            {
+                await using var fs = new FileStream(stagedPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                var actualBytes = await SHA256.HashDataAsync(fs, ct);
+                var actualHash = Convert.ToHexString(actualBytes).ToLowerInvariant();
+                if (!actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException($"SHA-256 verification failed.\nExpected: {expectedHash}\nActual: {actualHash}");
             }
 
             progress?.Report(100.0);
@@ -226,6 +281,26 @@ public static class UpdateService
             UseShellExecute = false,
             CreateNoWindow = true
         });
+    }
+
+    private static async Task<string?> TryComputeCurrentExeSha256Async(CancellationToken ct)
+    {
+        try
+        {
+            var exePath = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath) ||
+                !exePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+            await using var fs = new FileStream(exePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            var hash = await SHA256.HashDataAsync(fs, ct);
+            return Convert.ToHexString(hash).ToLowerInvariant();
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static HttpClient CreateHttpClient()
