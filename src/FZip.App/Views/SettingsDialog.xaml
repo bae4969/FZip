@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Style="{StaticResource FZipWindowStyle}"
         Title="{DynamicResource SettingsTitle}"
-        Width="620" Height="490"
+        Width="640" Height="560"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
     <Grid>
         <Grid.RowDefinitions>
