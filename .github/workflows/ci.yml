@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Setup MSVC x64 toolchain
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Fetch official 7-Zip binaries
+        shell: powershell
+        run: ./scripts/fetch_7zip.ps1
+
+      - name: Build Windows 11 Shell Extension (COM DLL + Sparse MSIX)
+        shell: powershell
+        run: ./src/FZip.Shell/build_shell.ps1
+
+      - name: Run Core Tests
+        shell: powershell
+        run: dotnet test tests/FZip.Tests/FZip.Tests.csproj -c Release --verbosity normal
+
+      - name: Build FZip WPF App
+        shell: powershell
+        run: dotnet build src/FZip.App/FZip.App.csproj -c Release --verbosity minimal
