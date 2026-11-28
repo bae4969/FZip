@@ -1,0 +1,113 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <sys:String x:Key="AppTitle">FZip</sys:String>
+    <sys:String x:Key="BtnOpen">Open</sys:String>
+    <sys:String x:Key="BtnNewArchive">Compress</sys:String>
+    <sys:String x:Key="BtnExtractSmart">Extract Smart</sys:String>
+    <sys:String x:Key="BtnExtractTo">Extract To...</sys:String>
+    <sys:String x:Key="BtnExtractSelected">Extract Selected</sys:String>
+    <sys:String x:Key="BtnAddFiles">Add Files</sys:String>
+    <sys:String x:Key="BtnDelete">Delete</sys:String>
+    <sys:String x:Key="BtnSettings">Settings</sys:String>
+    <sys:String x:Key="BtnUp">Up</sys:String>
+    <sys:String x:Key="BtnCancel">Cancel</sys:String>
+    <sys:String x:Key="BtnOk">OK</sys:String>
+    <sys:String x:Key="BtnClose">Close</sys:String>
+    <sys:String x:Key="BtnBrowse">Browse...</sys:String>
+
+    <sys:String x:Key="SearchPlaceholder">Search files inside archive...</sys:String>
+    <sys:String x:Key="ColName">Name</sys:String>
+    <sys:String x:Key="ColType">Type</sys:String>
+    <sys:String x:Key="ColSize">Size</sys:String>
+    <sys:String x:Key="ColPacked">Packed</sys:String>
+    <sys:String x:Key="ColModified">Modified</sys:String>
+    <sys:String x:Key="ColPath">Path</sys:String>
+
+    <sys:String x:Key="EmptyTitle">Drop an archive file here</sys:String>
+    <sys:String x:Key="EmptySubtitle">Supports ZIP · 7Z · RAR · TAR · GZ · XZ · ZST · ISO | No ads, no forced updates</sys:String>
+    <sys:String x:Key="StatusReady">Ready</sys:String>
+    <sys:String x:Key="StatusEncoding">Encoding</sys:String>
+    <sys:String x:Key="StatusItems">Items</sys:String>
+    <sys:String x:Key="StatusSelected">Selected</sys:String>
+    <sys:String x:Key="DropHint">Drag items to Explorer to extract directly</sys:String>
+
+    <!-- Compress Dialog -->
+    <sys:String x:Key="CompressTitle">Compress with FZip</sys:String>
+    <sys:String x:Key="CompressTarget">Archive Path</sys:String>
+    <sys:String x:Key="CompressFormat">Format</sys:String>
+    <sys:String x:Key="CompressLevel">Compression Level</sys:String>
+    <sys:String x:Key="CompressSplit">Split Volumes</sys:String>
+    <sys:String x:Key="CompressSplitCustom">Custom (e.g. 50m, 1g)</sys:String>
+    <sys:String x:Key="CompressPassword">Password (optional)</sys:String>
+    <sys:String x:Key="CompressEncryptHeaders">Encrypt file names (7z only)</sys:String>
+    <sys:String x:Key="CompressStart">Start Compression</sys:String>
+    <sys:String x:Key="SplitNone">Do not split</sys:String>
+    <sys:String x:Key="LevelStore">0 - Store (Fastest)</sys:String>
+    <sys:String x:Key="LevelFast">1 - Fast</sys:String>
+    <sys:String x:Key="LevelNormal">5 - Normal (Recommended)</sys:String>
+    <sys:String x:Key="LevelMax">7 - Maximum</sys:String>
+    <sys:String x:Key="LevelUltra">9 - Ultra</sys:String>
+
+    <!-- Conflict Dialog -->
+    <sys:String x:Key="ConflictTitle">File Conflict</sys:String>
+    <sys:String x:Key="ConflictMessage">A file with the same name already exists in the destination folder.</sys:String>
+    <sys:String x:Key="ConflictExisting">Existing file</sys:String>
+    <sys:String x:Key="ConflictIncoming">Incoming file</sys:String>
+    <sys:String x:Key="ConflictOverwrite">Overwrite</sys:String>
+    <sys:String x:Key="ConflictSkip">Skip</sys:String>
+    <sys:String x:Key="ConflictRename">Rename</sys:String>
+    <sys:String x:Key="ConflictApplyAll">Apply this action to all remaining conflicts</sys:String>
+
+    <!-- Password Dialog -->
+    <sys:String x:Key="PasswordTitle">Enter Password</sys:String>
+    <sys:String x:Key="PasswordPrompt">This archive is password-protected. Please enter the password.</sys:String>
+
+    <!-- Progress Window -->
+    <sys:String x:Key="ProgressExtracting">Extracting...</sys:String>
+    <sys:String x:Key="ProgressCompressing">Compressing...</sys:String>
+    <sys:String x:Key="ProgressDone">Completed.</sys:String>
+    <sys:String x:Key="ProgressCancelled">Operation cancelled.</sys:String>
+    <sys:String x:Key="ToastExtractDone">Extraction completed</sys:String>
+    <sys:String x:Key="ToastCompressDone">Compression completed</sys:String>
+    <sys:String x:Key="ToastOpenFolder">Open Folder</sys:String>
+    <sys:String x:Key="ToastShowFile">Show File</sys:String>
+
+    <!-- Settings Dialog -->
+    <sys:String x:Key="SettingsTitle">FZip Settings</sys:String>
+    <sys:String x:Key="SettingsAppearance">Appearance &amp; Language</sys:String>
+    <sys:String x:Key="SettingsTheme">Theme</sys:String>
+    <sys:String x:Key="ThemeDark">Dark (Win11 Dark)</sys:String>
+    <sys:String x:Key="ThemeLight">Light</sys:String>
+    <sys:String x:Key="ThemeSystem">Follow System</sys:String>
+    <sys:String x:Key="SettingsLang">Language</sys:String>
+    <sys:String x:Key="SettingsIntegration">Windows Integration (Extensions &amp; Context Menu)</sys:String>
+    <sys:String x:Key="SettingsAssocDesc">Register .zip, .7z, .rar and more in user registry (HKCU).</sys:String>
+    <sys:String x:Key="BtnRegisterAssoc">Register Extensions</sys:String>
+    <sys:String x:Key="BtnUnregisterAssoc">Unregister Extensions</sys:String>
+    <sys:String x:Key="BtnOpenDefaultApps">Open Windows Default Apps</sys:String>
+    <sys:String x:Key="SettingsLegacyMenuDesc">Classic context menu registered in HKCU without admin rights (Shift+F10).</sys:String>
+    <sys:String x:Key="BtnRegisterLegacy">Register Classic Menu</sys:String>
+    <sys:String x:Key="BtnUnregisterLegacy">Unregister Classic Menu</sys:String>
+    <sys:String x:Key="SettingsWin11MenuDesc">Windows 11 Modern context menu (Sparse MSIX + IExplorerCommand). Requires trusted cert or Developer Mode.</sys:String>
+    <sys:String x:Key="BtnRegisterWin11">Register Win11 Menu</sys:String>
+    <sys:String x:Key="BtnUnregisterWin11">Unregister Win11 Menu</sys:String>
+    <sys:String x:Key="SettingsLicense">Open-Source Licenses</sys:String>
+    <sys:String x:Key="SettingsTabGeneral">General</sys:String>
+    <sys:String x:Key="SettingsTabIntegration">Windows Integration</sys:String>
+    <sys:String x:Key="SettingsTabAbout">About &amp; Licenses</sys:String>
+    <sys:String x:Key="SettingsSubtitle">v1.0.0 · Ad-free portable archive manager</sys:String>
+    <sys:String x:Key="SettingsAssocTitle">File Associations</sys:String>
+    <sys:String x:Key="SettingsLegacyTitle">Classic Context Menu</sys:String>
+    <sys:String x:Key="SettingsWin11Title">Windows 11 Modern Context Menu</sys:String>
+    <sys:String x:Key="BtnRegisterShort">Register</sys:String>
+    <sys:String x:Key="BtnUnregisterShort">Remove</sys:String>
+    <sys:String x:Key="BtnDefaultAppsShort">Default Apps</sys:String>
+    <sys:String x:Key="BtnTrustCertShort">Trust Cert</sys:String>
+    <sys:String x:Key="StatusRegistered">Registered</sys:String>
+    <sys:String x:Key="StatusNotRegistered">Not set</sys:String>
+    <sys:String x:Key="SettingsBehavior">Behavior</sys:String>
+    <sys:String x:Key="OptOpenFolderAfter">Open destination folder after extraction</sys:String>
+    <sys:String x:Key="OptEncoding">ZIP Filename Encoding</sys:String>
+    <sys:String x:Key="EncAuto">Auto-detect (UTF-8 / CP949 / Shift-JIS)</sys:String>
+</ResourceDictionary>

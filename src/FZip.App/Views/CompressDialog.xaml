@@ -1,0 +1,93 @@
+<Window x:Class="FZip.App.Views.CompressDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource FZipWindowStyle}"
+        Title="{DynamicResource CompressTitle}"
+        Width="520" SizeToContent="Height"
+        WindowStartupLocation="CenterScreen" ResizeMode="NoResize">
+    <StackPanel Margin="20">
+        <!-- Source Summary -->
+        <Border Style="{StaticResource SurfaceCard}" Padding="12" Margin="0,0,0,14">
+            <StackPanel>
+                <TextBlock x:Name="SourceCountText" FontWeight="SemiBold" Foreground="{DynamicResource BaeAccentFg}"/>
+                <TextBlock x:Name="SourcePreviewText" Margin="0,4,0,0" FontSize="12"
+                           Foreground="{DynamicResource BaeTextMuted}" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Output Path -->
+        <TextBlock Text="{DynamicResource CompressTarget}" Foreground="{DynamicResource BaeTextMuted}" FontSize="12" Margin="0,0,0,5"/>
+        <Grid Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="OutputPathBox" Style="{StaticResource FZipTextBox}"/>
+            <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Content="{DynamicResource BtnBrowse}" Click="OnBrowse"/>
+        </Grid>
+
+        <!-- Format & Level -->
+        <Grid Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="{DynamicResource CompressFormat}" Foreground="{DynamicResource BaeTextMuted}" FontSize="12" Margin="0,0,0,5"/>
+                <ComboBox x:Name="FormatCombo" Style="{StaticResource FZipComboBox}" SelectionChanged="OnFormatChanged">
+                    <ComboBoxItem Content="ZIP (.zip)" Tag="zip"/>
+                    <ComboBoxItem Content="7-Zip (.7z)" Tag="7z"/>
+                    <ComboBoxItem Content="TAR.GZ (.tar.gz)" Tag="tar.gz"/>
+                    <ComboBoxItem Content="TAR (.tar)" Tag="tar"/>
+                </ComboBox>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="{DynamicResource CompressLevel}" Foreground="{DynamicResource BaeTextMuted}" FontSize="12" Margin="0,0,0,5"/>
+                <ComboBox x:Name="LevelCombo" Style="{StaticResource FZipComboBox}">
+                    <ComboBoxItem Content="{DynamicResource LevelStore}" Tag="0"/>
+                    <ComboBoxItem Content="{DynamicResource LevelFast}" Tag="1"/>
+                    <ComboBoxItem Content="{DynamicResource LevelNormal}" Tag="5"/>
+                    <ComboBoxItem Content="{DynamicResource LevelMax}" Tag="7"/>
+                    <ComboBoxItem Content="{DynamicResource LevelUltra}" Tag="9"/>
+                </ComboBox>
+            </StackPanel>
+        </Grid>
+
+        <!-- Split Volumes -->
+        <TextBlock Text="{DynamicResource CompressSplit}" Foreground="{DynamicResource BaeTextMuted}" FontSize="12" Margin="0,0,0,5"/>
+        <Grid Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="160"/>
+            </Grid.ColumnDefinitions>
+            <ComboBox x:Name="SplitCombo" Style="{StaticResource FZipComboBox}" SelectionChanged="OnSplitChanged">
+                <ComboBoxItem Content="{DynamicResource SplitNone}" Tag=""/>
+                <ComboBoxItem Content="10 MB (10m)" Tag="10m"/>
+                <ComboBoxItem Content="25 MB — 이메일 (25m)" Tag="25m"/>
+                <ComboBoxItem Content="100 MB (100m)" Tag="100m"/>
+                <ComboBoxItem Content="700 MB — CD (700m)" Tag="700m"/>
+                <ComboBoxItem Content="4 GB — FAT32 (4000m)" Tag="4000m"/>
+                <ComboBoxItem Content="{DynamicResource CompressSplitCustom}" Tag="custom"/>
+            </ComboBox>
+            <TextBox x:Name="CustomSplitBox" Grid.Column="2" Style="{StaticResource FZipTextBox}"
+                     IsEnabled="False" ToolTip="e.g. 50m, 500k, 2g"/>
+        </Grid>
+
+        <!-- Password -->
+        <TextBlock Text="{DynamicResource CompressPassword}" Foreground="{DynamicResource BaeTextMuted}" FontSize="12" Margin="0,0,0,5"/>
+        <PasswordBox x:Name="PasswordBox" Style="{StaticResource FZipPasswordBox}" Margin="0,0,0,10"/>
+        <CheckBox x:Name="EncryptHeadersCheck" Style="{StaticResource FZipCheckBox}"
+                  Content="{DynamicResource CompressEncryptHeaders}" Margin="0,0,0,20" IsEnabled="False"/>
+
+        <!-- Actions -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource BtnCancel}"
+                    Click="OnCancel" Margin="0,0,8,0"/>
+            <Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource CompressStart}"
+                    Click="OnStart" IsDefault="True"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

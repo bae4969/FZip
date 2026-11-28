@@ -1,0 +1,25 @@
+<Window x:Class="FZip.App.Views.ProgressWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource FZipWindowStyle}"
+        Title="FZip"
+        Width="460" SizeToContent="Height"
+        WindowStartupLocation="CenterScreen" ResizeMode="NoResize">
+    <StackPanel Margin="20">
+        <Grid Margin="0,0,0,8">
+            <TextBlock x:Name="TitleText" FontSize="14" FontWeight="SemiBold"/>
+            <TextBlock x:Name="PercentText" HorizontalAlignment="Right" FontWeight="SemiBold"
+                       Foreground="{DynamicResource BaeAccentFg}" Text="0%"/>
+        </Grid>
+
+        <ProgressBar x:Name="Bar" Style="{StaticResource FZipProgressBar}" Minimum="0" Maximum="100" Value="0" Margin="0,0,0,10"/>
+
+        <TextBlock x:Name="ItemText" Foreground="{DynamicResource BaeTextMuted}" FontSize="12"
+                   TextTrimming="CharacterEllipsis" Margin="0,0,0,16"/>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="CancelBtn" Style="{StaticResource SecondaryButton}"
+                    Content="{DynamicResource BtnCancel}" Click="OnCancel"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

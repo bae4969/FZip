@@ -1,0 +1,113 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <sys:String x:Key="AppTitle">FZip</sys:String>
+    <sys:String x:Key="BtnOpen">열기</sys:String>
+    <sys:String x:Key="BtnNewArchive">새로 압축</sys:String>
+    <sys:String x:Key="BtnExtractSmart">알아서 풀기</sys:String>
+    <sys:String x:Key="BtnExtractTo">폴더 선택해 풀기</sys:String>
+    <sys:String x:Key="BtnExtractSelected">선택 항목 풀기</sys:String>
+    <sys:String x:Key="BtnAddFiles">파일 추가</sys:String>
+    <sys:String x:Key="BtnDelete">삭제</sys:String>
+    <sys:String x:Key="BtnSettings">설정</sys:String>
+    <sys:String x:Key="BtnUp">상위 폴더</sys:String>
+    <sys:String x:Key="BtnCancel">취소</sys:String>
+    <sys:String x:Key="BtnOk">확인</sys:String>
+    <sys:String x:Key="BtnClose">닫기</sys:String>
+    <sys:String x:Key="BtnBrowse">찾아보기...</sys:String>
+
+    <sys:String x:Key="SearchPlaceholder">아카이브 내부 파일 검색...</sys:String>
+    <sys:String x:Key="ColName">이름</sys:String>
+    <sys:String x:Key="ColType">유형</sys:String>
+    <sys:String x:Key="ColSize">크기</sys:String>
+    <sys:String x:Key="ColPacked">압축 크기</sys:String>
+    <sys:String x:Key="ColModified">수정 날짜</sys:String>
+    <sys:String x:Key="ColPath">경로</sys:String>
+
+    <sys:String x:Key="EmptyTitle">압축 파일을 여기에 끌어다 놓으세요</sys:String>
+    <sys:String x:Key="EmptySubtitle">ZIP · 7Z · RAR · TAR · GZ · XZ · ZST · ISO 지원 | 광고·업데이트 팝업 없음</sys:String>
+    <sys:String x:Key="StatusReady">준비됨</sys:String>
+    <sys:String x:Key="StatusEncoding">인코딩</sys:String>
+    <sys:String x:Key="StatusItems">항목</sys:String>
+    <sys:String x:Key="StatusSelected">선택됨</sys:String>
+    <sys:String x:Key="DropHint">탐색기로 드래그하면 선택 항목이 바로 해제됩니다</sys:String>
+
+    <!-- Compress Dialog -->
+    <sys:String x:Key="CompressTitle">FZip으로 압축</sys:String>
+    <sys:String x:Key="CompressTarget">저장 경로</sys:String>
+    <sys:String x:Key="CompressFormat">압축 포맷</sys:String>
+    <sys:String x:Key="CompressLevel">압축 수준</sys:String>
+    <sys:String x:Key="CompressSplit">분할 압축</sys:String>
+    <sys:String x:Key="CompressSplitCustom">직접 입력 (예: 50m, 1g)</sys:String>
+    <sys:String x:Key="CompressPassword">암호 (선택)</sys:String>
+    <sys:String x:Key="CompressEncryptHeaders">파일명 암호화 (7z 전용)</sys:String>
+    <sys:String x:Key="CompressStart">압축 시작</sys:String>
+    <sys:String x:Key="SplitNone">분할 안 함</sys:String>
+    <sys:String x:Key="LevelStore">0 - 무압축 (빠름)</sys:String>
+    <sys:String x:Key="LevelFast">1 - 빠르게</sys:String>
+    <sys:String x:Key="LevelNormal">5 - 보통 (권장)</sys:String>
+    <sys:String x:Key="LevelMax">7 - 최대</sys:String>
+    <sys:String x:Key="LevelUltra">9 - 초고압축</sys:String>
+
+    <!-- Conflict Dialog -->
+    <sys:String x:Key="ConflictTitle">파일 덮어쓰기 확인</sys:String>
+    <sys:String x:Key="ConflictMessage">대상 폴더에 같은 이름의 파일이 이미 있습니다.</sys:String>
+    <sys:String x:Key="ConflictExisting">기존 파일</sys:String>
+    <sys:String x:Key="ConflictIncoming">새 파일</sys:String>
+    <sys:String x:Key="ConflictOverwrite">덮어쓰기</sys:String>
+    <sys:String x:Key="ConflictSkip">건너뛰기</sys:String>
+    <sys:String x:Key="ConflictRename">이름 변경</sys:String>
+    <sys:String x:Key="ConflictApplyAll">이후 모든 충돌 항목에 동일하게 적용</sys:String>
+
+    <!-- Password Dialog -->
+    <sys:String x:Key="PasswordTitle">암호 입력</sys:String>
+    <sys:String x:Key="PasswordPrompt">암호로 보호된 압축 파일입니다. 암호를 입력하세요.</sys:String>
+
+    <!-- Progress Window -->
+    <sys:String x:Key="ProgressExtracting">압축 푸는 중...</sys:String>
+    <sys:String x:Key="ProgressCompressing">압축하는 중...</sys:String>
+    <sys:String x:Key="ProgressDone">완료되었습니다.</sys:String>
+    <sys:String x:Key="ProgressCancelled">작업이 취소되었습니다.</sys:String>
+    <sys:String x:Key="ToastExtractDone">압축 해제 완료</sys:String>
+    <sys:String x:Key="ToastCompressDone">압축 완료</sys:String>
+    <sys:String x:Key="ToastOpenFolder">폴더 열기</sys:String>
+    <sys:String x:Key="ToastShowFile">위치 열기</sys:String>
+
+    <!-- Settings Dialog -->
+    <sys:String x:Key="SettingsTitle">FZip 설정</sys:String>
+    <sys:String x:Key="SettingsAppearance">화면 및 언어</sys:String>
+    <sys:String x:Key="SettingsTheme">테마</sys:String>
+    <sys:String x:Key="ThemeDark">어둡게 (Win11 Dark)</sys:String>
+    <sys:String x:Key="ThemeLight">밝게 (Light)</sys:String>
+    <sys:String x:Key="ThemeSystem">시스템 설정 따름</sys:String>
+    <sys:String x:Key="SettingsLang">언어 (Language)</sys:String>
+    <sys:String x:Key="SettingsIntegration">Windows 통합 (확장자 · 우클릭 메뉴)</sys:String>
+    <sys:String x:Key="SettingsAssocDesc">사용자 영역(HKCU)에 .zip, .7z, .rar 등 확장자를 등록합니다.</sys:String>
+    <sys:String x:Key="BtnRegisterAssoc">확장자 자동 연결 등록</sys:String>
+    <sys:String x:Key="BtnUnregisterAssoc">확장자 연결 해제</sys:String>
+    <sys:String x:Key="BtnOpenDefaultApps">Windows 기본 앱 설정 열기</sys:String>
+    <sys:String x:Key="SettingsLegacyMenuDesc">관리자 권한 없이 즉시 등록되는 기본 우클릭 메뉴 (Shift+F10 / 클래식 메뉴).</sys:String>
+    <sys:String x:Key="BtnRegisterLegacy">구형 우클릭 메뉴 등록</sys:String>
+    <sys:String x:Key="BtnUnregisterLegacy">구형 우클릭 메뉴 해제</sys:String>
+    <sys:String x:Key="SettingsWin11MenuDesc">Windows 11 신형 우클릭 메뉴 (Sparse MSIX + IExplorerCommand). 인증서 신뢰 또는 개발자 모드 필요.</sys:String>
+    <sys:String x:Key="BtnRegisterWin11">Win11 신형 메뉴 등록</sys:String>
+    <sys:String x:Key="BtnUnregisterWin11">Win11 신형 메뉴 해제</sys:String>
+    <sys:String x:Key="SettingsLicense">오픈소스 라이선스 정보</sys:String>
+    <sys:String x:Key="SettingsTabGeneral">일반</sys:String>
+    <sys:String x:Key="SettingsTabIntegration">Windows 통합</sys:String>
+    <sys:String x:Key="SettingsTabAbout">정보 · 라이선스</sys:String>
+    <sys:String x:Key="SettingsSubtitle">v1.0.0 · 광고·강제 업데이트 없는 포터블 압축기</sys:String>
+    <sys:String x:Key="SettingsAssocTitle">확장자 자동 연결</sys:String>
+    <sys:String x:Key="SettingsLegacyTitle">구형 우클릭 메뉴</sys:String>
+    <sys:String x:Key="SettingsWin11Title">Windows 11 신형 우클릭 메뉴</sys:String>
+    <sys:String x:Key="BtnRegisterShort">등록</sys:String>
+    <sys:String x:Key="BtnUnregisterShort">해제</sys:String>
+    <sys:String x:Key="BtnDefaultAppsShort">기본 앱</sys:String>
+    <sys:String x:Key="BtnTrustCertShort">인증서 신뢰</sys:String>
+    <sys:String x:Key="StatusRegistered">등록됨</sys:String>
+    <sys:String x:Key="StatusNotRegistered">미등록</sys:String>
+    <sys:String x:Key="SettingsBehavior">동작 옵션</sys:String>
+    <sys:String x:Key="OptOpenFolderAfter">압축 해제 후 대상 폴더 열기</sys:String>
+    <sys:String x:Key="OptEncoding">ZIP 파일명 인코딩</sys:String>
+    <sys:String x:Key="EncAuto">자동 판별 (UTF-8 / CP949 / Shift-JIS)</sys:String>
+</ResourceDictionary>

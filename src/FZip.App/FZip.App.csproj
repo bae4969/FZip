@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>FZip</AssemblyName>
+    <RootNamespace>FZip.App</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>FZip</Product>
+    <Description>Clean, ad-free portable archive manager for Windows 11</Description>
+    <ApplicationIcon Condition="Exists('..\..\assets\icons\fzip.ico')">..\..\assets\icons\fzip.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FZip.Core\FZip.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Embed 7-Zip engine & license as resources for single-exe portable extraction (LGPL replaceable external invocation) -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\assets\7zip\7z.exe" LogicalName="FZip.Resources.7z.exe" Condition="Exists('..\..\assets\7zip\7z.exe')" />
+    <EmbeddedResource Include="..\..\assets\7zip\7z.dll" LogicalName="FZip.Resources.7z.dll" Condition="Exists('..\..\assets\7zip\7z.dll')" />
+    <EmbeddedResource Include="..\..\assets\7zip\License.txt" LogicalName="FZip.Resources.7z-License.txt" Condition="Exists('..\..\assets\7zip\License.txt')" />
+    <EmbeddedResource Include="..\..\THIRD-PARTY-LICENSES.md" LogicalName="FZip.Resources.THIRD-PARTY-LICENSES.md" Condition="Exists('..\..\THIRD-PARTY-LICENSES.md')" />
+    <!-- Win11 Modern Context Menu shell artifacts (built by FZip.Shell) -->
+    <EmbeddedResource Include="..\..\assets\shell\FZipShell.dll" LogicalName="FZip.Resources.FZipShell.dll" Condition="Exists('..\..\assets\shell\FZipShell.dll')" />
+    <EmbeddedResource Include="..\..\assets\shell\FZipShell.msix" LogicalName="FZip.Resources.FZipShell.msix" Condition="Exists('..\..\assets\shell\FZipShell.msix')" />
+    <EmbeddedResource Include="..\..\assets\shell\FZipShell.cer" LogicalName="FZip.Resources.FZipShell.cer" Condition="Exists('..\..\assets\shell\FZipShell.cer')" />
+    <EmbeddedResource Include="..\..\assets\shell\AppxManifest.xml" LogicalName="FZip.Resources.AppxManifest.xml" Condition="Exists('..\..\assets\shell\AppxManifest.xml')" />
+  </ItemGroup>
+</Project>

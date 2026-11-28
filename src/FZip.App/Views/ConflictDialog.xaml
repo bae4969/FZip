@@ -1,0 +1,52 @@
+<Window x:Class="FZip.App.Views.ConflictDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource FZipWindowStyle}"
+        Title="{DynamicResource ConflictTitle}"
+        Width="480" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        ShowInTaskbar="False">
+    <StackPanel Margin="20">
+        <TextBlock Text="{DynamicResource ConflictMessage}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock x:Name="PathText" Margin="0,6,0,14" Foreground="{DynamicResource BaeAccentFg}"
+                   FontWeight="Medium" TextWrapping="Wrap"/>
+
+        <Grid Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{StaticResource SurfaceCard}" Padding="12">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource ConflictExisting}" FontSize="11" Foreground="{DynamicResource BaeTextDim}"/>
+                    <TextBlock x:Name="ExistingSizeText" Margin="0,6,0,2" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="ExistingDateText" FontSize="12" Foreground="{DynamicResource BaeTextMuted}"/>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Style="{StaticResource SurfaceCard}" Padding="12">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource ConflictIncoming}" FontSize="11" Foreground="{DynamicResource BaeTextDim}"/>
+                    <TextBlock x:Name="IncomingSizeText" Margin="0,6,0,2" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="IncomingDateText" FontSize="12" Foreground="{DynamicResource BaeTextMuted}"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <CheckBox x:Name="ApplyAllCheck" Style="{StaticResource FZipCheckBox}"
+                  Content="{DynamicResource ConflictApplyAll}" Margin="0,0,0,18"/>
+
+        <WrapPanel HorizontalAlignment="Right">
+            <Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource ConflictOverwrite}"
+                    Click="OnOverwrite" Margin="0,0,8,0"/>
+            <Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource ConflictRename}"
+                    Click="OnRename" Margin="0,0,8,0"/>
+            <Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource ConflictSkip}"
+                    Click="OnSkip" Margin="0,0,8,0"/>
+            <Button Style="{StaticResource GhostButton}" Content="{DynamicResource BtnCancel}"
+                    Click="OnCancel"/>
+        </WrapPanel>
+    </StackPanel>
+</Window>
