@@ -93,6 +93,13 @@
     <sys:String x:Key="BtnRegisterWin11">Win11 신형 메뉴 등록</sys:String>
     <sys:String x:Key="BtnUnregisterWin11">Win11 신형 메뉴 해제</sys:String>
     <sys:String x:Key="SettingsLicense">오픈소스 라이선스 정보</sys:String>
+    <sys:String x:Key="BtnCheckUpdate">업데이트 확인</sys:String>
+    <sys:String x:Key="BtnInstallUpdate">지금 업데이트</sys:String>
+    <sys:String x:Key="BtnOpenReleases">릴리즈 페이지</sys:String>
+    <sys:String x:Key="UpdateManualNote">자동 업데이트 체크 없음 · 버튼을 누를 때만 GitHub Releases를 확인합니다.</sys:String>
+    <sys:String x:Key="UpdateChecking">최신 버전 확인 중...</sys:String>
+    <sys:String x:Key="UpdateUpToDate">현재 최신 버전입니다.</sys:String>
+    <sys:String x:Key="UpdateDownloading">업데이트 다운로드 및 무결성(SHA-256) 검증 중...</sys:String>
     <sys:String x:Key="SettingsTabGeneral">일반</sys:String>
     <sys:String x:Key="SettingsTabIntegration">Windows 통합</sys:String>
     <sys:String x:Key="SettingsTabAbout">정보 · 라이선스</sys:String>

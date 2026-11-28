@@ -93,6 +93,13 @@
     <sys:String x:Key="BtnRegisterWin11">Register Win11 Menu</sys:String>
     <sys:String x:Key="BtnUnregisterWin11">Unregister Win11 Menu</sys:String>
     <sys:String x:Key="SettingsLicense">Open-Source Licenses</sys:String>
+    <sys:String x:Key="BtnCheckUpdate">Check for Updates</sys:String>
+    <sys:String x:Key="BtnInstallUpdate">Update Now</sys:String>
+    <sys:String x:Key="BtnOpenReleases">Releases</sys:String>
+    <sys:String x:Key="UpdateManualNote">No background checks · Checks GitHub Releases only when clicked.</sys:String>
+    <sys:String x:Key="UpdateChecking">Checking latest release...</sys:String>
+    <sys:String x:Key="UpdateUpToDate">You are already on the latest version.</sys:String>
+    <sys:String x:Key="UpdateDownloading">Downloading &amp; verifying SHA-256...</sys:String>
     <sys:String x:Key="SettingsTabGeneral">General</sys:String>
     <sys:String x:Key="SettingsTabIntegration">Windows Integration</sys:String>
     <sys:String x:Key="SettingsTabAbout">About &amp; Licenses</sys:String>

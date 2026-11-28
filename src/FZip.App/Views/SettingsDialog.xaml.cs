@@ -7,6 +7,7 @@ using FZip.Core.Config;
 using FZip.Core.Engine;
 using FZip.Core.Integration;
 using FZip.Core.Models;
+using FZip.Core.Update;
 
 namespace FZip.App.Views;
 
@@ -15,6 +16,7 @@ public partial class SettingsDialog : Window
     private readonly AppSettings _settings;
     private bool _initializing = true;
     private string _activeTab = "General";
+    private UpdateCheckResult? _latestRelease;
 
     public SettingsDialog(AppSettings settings)
     {
@@ -40,6 +42,7 @@ public partial class SettingsDialog : Window
 
         LicenseBox.Text = SevenZipLocator.ReadThirdPartyLicenseText();
         ConfigPathText.Text = SettingsService.GetSettingsFilePath();
+        CurrentVersionText.Text = $"FZip {UpdateService.GetCurrentVersionString()}";
         _initializing = false;
 
         ApplyActiveTab("General");
@@ -231,6 +234,93 @@ public partial class SettingsDialog : Window
         {
             MessageBox.Show(this, ex.Message, "FZip", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    private async void OnCheckUpdate(object sender, RoutedEventArgs e)
+    {
+        BtnCheckUpdate.IsEnabled = false;
+        BtnInstallUpdate.Visibility = Visibility.Collapsed;
+        UpdateStatusText.Foreground = (Brush)FindResource("BaeTextMuted");
+        UpdateStatusText.Text = LocalizationManager.Get("UpdateChecking");
+
+        try
+        {
+            var result = await UpdateService.CheckForUpdateAsync();
+            _latestRelease = result;
+
+            if (result.IsUpdateAvailable)
+            {
+                UpdateStatusText.Foreground = (Brush)FindResource("BaeAccentFg");
+                UpdateStatusText.Text = LocalizationManager.CurrentLanguage == "ko"
+                    ? $"새 버전 {result.LatestTag}이 있습니다! (현재 {UpdateService.GetCurrentVersionString()})"
+                    : $"New version {result.LatestTag} available! (current {UpdateService.GetCurrentVersionString()})";
+
+                if (!string.IsNullOrEmpty(result.ExeDownloadUrl))
+                    BtnInstallUpdate.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                UpdateStatusText.Foreground = (Brush)FindResource("BaeSuccess");
+                UpdateStatusText.Text = $"{LocalizationManager.Get("UpdateUpToDate")} ({result.LatestTag})";
+            }
+        }
+        catch (Exception ex)
+        {
+            UpdateStatusText.Foreground = (Brush)FindResource("BaeDanger");
+            UpdateStatusText.Text = LocalizationManager.CurrentLanguage == "ko"
+                ? $"업데이트 확인 실패: {ex.Message}"
+                : $"Update check failed: {ex.Message}";
+        }
+        finally
+        {
+            BtnCheckUpdate.IsEnabled = true;
+        }
+    }
+
+    private async void OnInstallUpdate(object sender, RoutedEventArgs e)
+    {
+        if (_latestRelease == null) return;
+
+        var exePath = CurrentExePath;
+        if (!UpdateService.CanWriteBesideExecutable(exePath))
+        {
+            MessageBox.Show(this,
+                LocalizationManager.CurrentLanguage == "ko"
+                    ? "현재 실행 폴더에 쓰기 권한이 없어 자동 교체할 수 없습니다. GitHub 릴리즈 페이지를 열어드립니다."
+                    : "No write permission in the executable directory. Opening GitHub Releases instead.",
+                "FZip", MessageBoxButton.OK, MessageBoxImage.Information);
+            Process.Start(new ProcessStartInfo(_latestRelease.ReleasePageUrl) { UseShellExecute = true });
+            return;
+        }
+
+        BtnCheckUpdate.IsEnabled = false;
+        BtnInstallUpdate.IsEnabled = false;
+        UpdateProgressBar.Value = 0;
+        UpdateProgressBar.Visibility = Visibility.Visible;
+        UpdateStatusText.Foreground = (Brush)FindResource("BaeTextMuted");
+        UpdateStatusText.Text = LocalizationManager.Get("UpdateDownloading");
+
+        try
+        {
+            var progress = new Progress<double>(pct => UpdateProgressBar.Value = pct);
+            var staged = await UpdateService.DownloadAndVerifyUpdateAsync(_latestRelease, exePath, progress);
+            UpdateService.LaunchSelfReplaceScript(exePath, staged);
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            UpdateProgressBar.Visibility = Visibility.Collapsed;
+            UpdateStatusText.Foreground = (Brush)FindResource("BaeDanger");
+            UpdateStatusText.Text = ex.Message;
+            BtnCheckUpdate.IsEnabled = true;
+            BtnInstallUpdate.IsEnabled = true;
+        }
+    }
+
+    private void OnOpenReleases(object sender, RoutedEventArgs e)
+    {
+        var url = _latestRelease?.ReleasePageUrl ?? UpdateService.ReleasesWebUrl;
+        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
     }
 
     private void OnClose(object sender, RoutedEventArgs e)
