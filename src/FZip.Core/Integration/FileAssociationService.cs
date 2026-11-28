@@ -139,6 +139,16 @@ public static class FileAssociationService
         return legacy != null;
     }
 
+    public static void SyncIfRegistered(string exePath)
+    {
+        try
+        {
+            if (IsRegistered())
+                Register(exePath);
+        }
+        catch { /* Best-effort background sync */ }
+    }
+
     public static void OpenWindowsDefaultAppsSettings()
     {
         try

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Security.Cryptography;
 using Microsoft.Win32;
 
 namespace FZip.Core.Integration;
@@ -33,7 +34,31 @@ public static class Win11ContextMenuService
         return code == 0 && stdout.Contains("INSTALLED", StringComparison.OrdinalIgnoreCase);
     }
 
-    public static async Task<Win11RegistrationResult> RegisterAsync(string fzipExePath, bool korean = true)
+    public static async Task SyncInstalledShellIfNeededAsync(string fzipExePath, bool korean = true)
+    {
+        try
+        {
+            if (!await IsRegisteredAsync())
+                return;
+
+            var fullExe = Path.GetFullPath(fzipExePath);
+            using (var cfg = Registry.CurrentUser.CreateSubKey(@"Software\FZip"))
+            {
+                cfg.SetValue("ExePath", fullExe);
+                cfg.SetValue("Language", korean ? "ko" : "en");
+            }
+
+            var shellDir = ShellDirectory;
+            Directory.CreateDirectory(shellDir);
+            var dllPath = Path.Combine(shellDir, "FZipShell.dll");
+
+            if (!IsAssetUpToDate("FZipShell.dll", dllPath))
+                ExtractAsset("FZipShell.dll", dllPath);
+        }
+        catch { /* Best-effort background sync */ }
+    }
+
+    public static async Task<Win11RegistrationResult> RegisterAsync(string fzipExePath, bool korean = true, bool forceReinstall = false)
     {
         var fullExe = Path.GetFullPath(fzipExePath);
         var shellDir = ShellDirectory;
@@ -44,6 +69,21 @@ public static class Win11ContextMenuService
         {
             cfg.SetValue("ExePath", fullExe);
             cfg.SetValue("Language", korean ? "ko" : "en");
+        }
+
+        // If Sparse MSIX is already registered, only update the external FZipShell.dll —
+        // no need to remove/reinstall MSIX or re-trust certificates!
+        if (!forceReinstall && await IsRegisteredAsync())
+        {
+            var dllPath = Path.Combine(shellDir, "FZipShell.dll");
+            if (!IsAssetUpToDate("FZipShell.dll", dllPath))
+                ExtractAsset("FZipShell.dll", dllPath);
+
+            return new Win11RegistrationResult(true,
+                korean
+                    ? "Windows 11 신형 우클릭 메뉴가 최신 DLL로 동기화되었습니다."
+                    : "Windows 11 modern context menu synced to the latest shell DLL.",
+                false);
         }
 
         // Extract FZipShell.dll, FZipShell.msix, FZipShell.cer, AppxManifest.xml
@@ -146,6 +186,43 @@ public static class Win11ContextMenuService
             UseShellExecute = true,
             Verb = "runas"
         });
+    }
+
+    private static bool IsAssetUpToDate(string fileName, string destPath)
+    {
+        if (!File.Exists(destPath)) return false;
+
+        byte[]? embeddedHash = null;
+        var asm = Assembly.GetEntryAssembly();
+        if (asm != null)
+        {
+            using var s = asm.GetManifestResourceStream($"FZip.Resources.{fileName}");
+            if (s != null)
+                embeddedHash = SHA256.HashData(s);
+        }
+
+        if (embeddedHash == null)
+        {
+            var devPath = FindDevShellAsset(fileName);
+            if (devPath != null)
+            {
+                using var fs = File.OpenRead(devPath);
+                embeddedHash = SHA256.HashData(fs);
+            }
+        }
+
+        if (embeddedHash == null) return true;
+
+        try
+        {
+            using var existing = File.OpenRead(destPath);
+            var existingHash = SHA256.HashData(existing);
+            return embeddedHash.SequenceEqual(existingHash);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static bool ExtractAsset(string fileName, string destPath)

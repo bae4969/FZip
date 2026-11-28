@@ -5,6 +5,7 @@ using FZip.App.Services;
 using FZip.App.Views;
 using FZip.Core.Config;
 using FZip.Core.Engine;
+using FZip.Core.Integration;
 using FZip.Core.Models;
 
 namespace FZip.App;
@@ -53,6 +54,19 @@ public partial class App : Application
         MainWindow = main;
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         main.Show();
+
+        // Keep already-registered integrations (Win11 DLL, extension icons, exe path) synced after updates
+        _ = Task.Run(async () =>
+        {
+            var exePath = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath)) return;
+            bool ko = !Settings.Language.Equals("en", StringComparison.OrdinalIgnoreCase);
+
+            FileAssociationService.SyncIfRegistered(exePath);
+            if (LegacyContextMenuService.IsRegistered())
+                LegacyContextMenuService.Register(exePath, ko);
+            await Win11ContextMenuService.SyncInstalledShellIfNeededAsync(exePath, ko);
+        });
     }
 
     private static async Task RunCliExtractAsync(IReadOnlyList<string> archivePaths, ExtractMode mode)

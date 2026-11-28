@@ -69,20 +69,42 @@ try {
     & $makeappx pack /d $msixContentDir /p $msixOut /nv /o
     if ($LASTEXITCODE -ne 0) { throw "makeappx pack failed" }
 
-    Write-Host "[4/4] Creating/reusing self-signed CodeSigning certificate & signing MSIX..."
-    $cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.Subject -eq 'CN=FZip Portable Shell' } | Select-Object -First 1
-    if (-not $cert) {
-        $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=FZip Portable Shell' `
-            -KeyUsage DigitalSignature -FriendlyName 'FZip Portable Shell' `
-            -CertStoreLocation 'Cert:\CurrentUser\My' `
-            -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
-    }
-
+    Write-Host "[4/4] Signing MSIX with fixed certificate (if configured) or self-signed certificate..."
     $cerOut = Join-Path $outDir 'FZipShell.cer'
-    Export-Certificate -Cert $cert -FilePath $cerOut -Force | Out-Null
 
-    & $signtool sign /fd SHA256 /s My /sha1 $cert.Thumbprint $msixOut
-    if ($LASTEXITCODE -ne 0) { throw "signtool sign failed" }
+    if (-not [string]::IsNullOrWhiteSpace($env:FZIP_SIGN_PFX_B64)) {
+        $pfxPath = Join-Path $stageDir 'sign.pfx'
+        $pfxPass = $env:FZIP_SIGN_PFX_PASSWORD
+        [System.IO.File]::WriteAllBytes($pfxPath, [System.Convert]::FromBase64String($env:FZIP_SIGN_PFX_B64))
+
+        $x509 = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(
+            $pfxPath,
+            $pfxPass,
+            [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::Exportable)
+        [System.IO.File]::WriteAllBytes($cerOut, $x509.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Cert))
+        $x509.Dispose()
+
+        if ([string]::IsNullOrEmpty($pfxPass)) {
+            & $signtool sign /fd SHA256 /f $pfxPath $msixOut
+        } else {
+            & $signtool sign /fd SHA256 /f $pfxPath /p $pfxPass $msixOut
+        }
+        if ($LASTEXITCODE -ne 0) { throw "signtool sign (fixed PFX) failed" }
+    } else {
+        $cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.Subject -eq 'CN=FZip Portable Shell' } | Select-Object -First 1
+        if (-not $cert) {
+            $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=FZip Portable Shell' `
+                -KeyUsage DigitalSignature -FriendlyName 'FZip Portable Shell' `
+                -CertStoreLocation 'Cert:\CurrentUser\My' `
+                -NotAfter (Get-Date).AddYears(10) `
+                -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+        }
+
+        Export-Certificate -Cert $cert -FilePath $cerOut -Force | Out-Null
+
+        & $signtool sign /fd SHA256 /s My /sha1 $cert.Thumbprint $msixOut
+        if ($LASTEXITCODE -ne 0) { throw "signtool sign failed" }
+    }
 
     Write-Host "Done! Built Win11 Shell Extension artifacts:"
     Get-ChildItem $outDir | Select-Object Name, Length

@@ -52,6 +52,9 @@ jobs:
 
       - name: Build Windows 11 Shell Extension (COM DLL + Sparse MSIX)
         shell: powershell
+        env:
+          FZIP_SIGN_PFX_B64: ${{ secrets.FZIP_SIGN_PFX_B64 }}
+          FZIP_SIGN_PFX_PASSWORD: ${{ secrets.FZIP_SIGN_PFX_PASSWORD }}
         run: ./src/FZip.Shell/build_shell.ps1
 
       - name: Run Core Tests
