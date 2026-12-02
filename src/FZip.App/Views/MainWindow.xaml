@@ -93,6 +93,7 @@
                       MouseDoubleClick="OnItemDoubleClick"
                       SelectionChanged="OnSelectionChanged"
                       PreviewMouseLeftButtonDown="OnListPreviewMouseDown"
+                      PreviewMouseLeftButtonUp="OnListPreviewMouseUp"
                       PreviewMouseMove="OnListPreviewMouseMove"
                       KeyDown="OnListKeyDown"
                       Visibility="Collapsed">

@@ -56,8 +56,11 @@ public partial class App : Application
         main.Show();
 
         // Keep already-registered integrations (Win11 DLL, extension icons, exe path) synced after updates
+        // and sweep stale drag-out temp folders from previous sessions
         _ = Task.Run(async () =>
         {
+            DragDropHelper.CleanupStaleDragTempFolders();
+
             var exePath = Environment.ProcessPath;
             if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath)) return;
             bool ko = !Settings.Language.Equals("en", StringComparison.OrdinalIgnoreCase);
