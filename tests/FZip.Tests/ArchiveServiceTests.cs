@@ -259,4 +259,194 @@ public sealed class ArchiveServiceTests
             Directory.Delete(tempDir, recursive: true);
         }
     }
+
+    [Fact]
+    public void ResolveRawEntryPaths_HandlesDotSlashAndImplicitSubfolders()
+    {
+        var entries = new[]
+        {
+            new ArchiveEntry { FullPath = "./dot.txt", IsDirectory = false },
+            new ArchiveEntry { FullPath = "sub\\a.txt", IsDirectory = false },
+            new ArchiveEntry { FullPath = "sub\\nested\\b.txt", IsDirectory = false },
+            new ArchiveEntry { FullPath = "other.txt", IsDirectory = false }
+        };
+
+        var resolved = ArchiveService.ResolveRawEntryPaths(entries, ["dot.txt", "sub"]);
+        Assert.Contains("./dot.txt", resolved);
+        Assert.Contains("sub\\a.txt", resolved);
+        Assert.Contains("sub\\nested\\b.txt", resolved);
+        Assert.DoesNotContain("other.txt", resolved);
+    }
+
+    [Fact]
+    public async Task ExtractEntriesDirect_ExtractsDotSlashSubfolderAndClearsReadOnly()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "FZipTests_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var zipPath = Path.Combine(tempDir, "dragout.zip");
+            using (var archive = System.IO.Compression.ZipFile.Open(zipPath, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                var dotEntry = archive.CreateEntry("./dot.txt");
+                using (var w = new StreamWriter(dotEntry.Open()))
+                    await w.WriteAsync("DOT-CONTENT");
+
+                var subEntry = archive.CreateEntry("sub/a.txt");
+                // Set DOS ReadOnly bit (0x01) in external attributes
+                subEntry.ExternalAttributes = 0x01;
+                using (var w = new StreamWriter(subEntry.Open()))
+                    await w.WriteAsync("SUB-CONTENT");
+
+                var otherEntry = archive.CreateEntry("other.txt");
+                using (var w = new StreamWriter(otherEntry.Open()))
+                    await w.WriteAsync("OTHER");
+            }
+
+            var service = new ArchiveService();
+            var info = await service.ListArchiveAsync(zipPath);
+
+            var outDir = Path.Combine(tempDir, "out");
+            service.ExtractEntriesDirect(info, outDir, ["dot.txt", "sub"]);
+
+            var dotFile = Path.Combine(outDir, "dot.txt");
+            var subFile = Path.Combine(outDir, "sub", "a.txt");
+            Assert.True(File.Exists(dotFile));
+            Assert.True(File.Exists(subFile));
+            Assert.False(File.Exists(Path.Combine(outDir, "other.txt")));
+            Assert.Equal("DOT-CONTENT", await File.ReadAllTextAsync(dotFile));
+            Assert.Equal("SUB-CONTENT", await File.ReadAllTextAsync(subFile));
+            Assert.Equal((FileAttributes)0, File.GetAttributes(subFile) & FileAttributes.ReadOnly);
+        }
+        finally
+        {
+            ArchiveService.ClearReadOnlyAttributesInDirectory(tempDir);
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task AddFilesToArchive_SubfolderOverwrite_Skip_Rename_And_NoRootLeak()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "FZipTests_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var origSub = Path.Combine(tempDir, "orig", "sub");
+            Directory.CreateDirectory(origSub);
+            await File.WriteAllTextAsync(Path.Combine(origSub, "a.txt"), "OLD-A");
+            await File.WriteAllTextAsync(Path.Combine(origSub, "b.txt"), "OLD-B");
+            await File.WriteAllTextAsync(Path.Combine(origSub, "c.txt"), "OLD-C");
+            await File.WriteAllTextAsync(Path.Combine(origSub, "keep.txt"), "KEEP");
+
+            var service = new ArchiveService();
+            var zipPath = Path.Combine(tempDir, "subtest.zip");
+            await service.CompressAsync([origSub], new CompressOptions { OutputPath = zipPath, Format = ArchiveFormat.Zip });
+
+            var incomingDir = Path.Combine(tempDir, "incoming");
+            Directory.CreateDirectory(incomingDir);
+            var inA = Path.Combine(incomingDir, "a.txt");
+            var inB = Path.Combine(incomingDir, "b.txt");
+            var inC = Path.Combine(incomingDir, "c.txt");
+            await File.WriteAllTextAsync(inA, "NEW-A");
+            await File.WriteAllTextAsync(inB, "NEW-B");
+            await File.WriteAllTextAsync(inC, "NEW-C");
+
+            await service.AddFilesToArchiveAsync(
+                zipPath,
+                [inA, inB, inC],
+                targetFolder: "sub",
+                onConflict: info =>
+                {
+                    var action = Path.GetFileName(info.RelativePath) switch
+                    {
+                        "a.txt" => ConflictAction.Overwrite,
+                        "b.txt" => ConflictAction.Skip,
+                        _ => ConflictAction.Rename
+                    };
+                    return Task.FromResult(new ConflictDecision(action, ApplyToAll: false));
+                });
+
+            var verifyOut = Path.Combine(tempDir, "verify");
+            await service.ExtractAsync(zipPath, ExtractMode.CustomDirectory, verifyOut);
+
+            // Nothing leaked to root
+            Assert.False(File.Exists(Path.Combine(verifyOut, "a.txt")));
+            Assert.False(File.Exists(Path.Combine(verifyOut, "b.txt")));
+            Assert.False(File.Exists(Path.Combine(verifyOut, "c.txt")));
+
+            // Subfolder conflicts applied accurately
+            Assert.Equal("NEW-A", await File.ReadAllTextAsync(Path.Combine(verifyOut, "sub", "a.txt")));
+            Assert.Equal("OLD-B", await File.ReadAllTextAsync(Path.Combine(verifyOut, "sub", "b.txt")));
+            Assert.Equal("OLD-C", await File.ReadAllTextAsync(Path.Combine(verifyOut, "sub", "c.txt")));
+            Assert.Equal("NEW-C", await File.ReadAllTextAsync(Path.Combine(verifyOut, "sub", "c (2).txt")));
+            Assert.Equal("KEEP", await File.ReadAllTextAsync(Path.Combine(verifyOut, "sub", "keep.txt")));
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ConflictResolution_Overwrite_SucceedsWhenTargetIsReadOnly()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "FZipTests_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var srcDir = Path.Combine(tempDir, "src");
+            Directory.CreateDirectory(srcDir);
+            var srcFile = Path.Combine(srcDir, "readonly.txt");
+            await File.WriteAllTextAsync(srcFile, "UPDATED-CONTENT");
+
+            var service = new ArchiveService();
+            var zipPath = Path.Combine(tempDir, "ro.zip");
+            await service.CompressAsync([srcFile], new CompressOptions { OutputPath = zipPath, Format = ArchiveFormat.Zip });
+
+            var outDir = Path.Combine(tempDir, "out");
+            Directory.CreateDirectory(outDir);
+            var existingTarget = Path.Combine(outDir, "readonly.txt");
+            await File.WriteAllTextAsync(existingTarget, "LOCKED-OLD");
+            File.SetAttributes(existingTarget, FileAttributes.ReadOnly);
+
+            await service.ExtractAsync(zipPath, ExtractMode.CustomDirectory, outDir,
+                onConflict: _ => Task.FromResult(new ConflictDecision(ConflictAction.Overwrite, ApplyToAll: true)));
+
+            Assert.Equal("UPDATED-CONTENT", await File.ReadAllTextAsync(existingTarget));
+        }
+        finally
+        {
+            ArchiveService.ClearReadOnlyAttributesInDirectory(tempDir);
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task CompressAsync_ReplacesExistingArchiveInsteadOfMerging()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "FZipTests_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var oldFile = Path.Combine(tempDir, "old.txt");
+            var newFile = Path.Combine(tempDir, "new.txt");
+            await File.WriteAllTextAsync(oldFile, "OLD");
+            await File.WriteAllTextAsync(newFile, "NEW");
+
+            var service = new ArchiveService();
+            var zipPath = Path.Combine(tempDir, "replace.zip");
+
+            await service.CompressAsync([oldFile], new CompressOptions { OutputPath = zipPath, Format = ArchiveFormat.Zip });
+            await service.CompressAsync([newFile], new CompressOptions { OutputPath = zipPath, Format = ArchiveFormat.Zip });
+
+            var info = await service.ListArchiveAsync(zipPath);
+            Assert.Contains(info.Entries, e => e.Name == "new.txt");
+            Assert.DoesNotContain(info.Entries, e => e.Name == "old.txt");
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
 }

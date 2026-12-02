@@ -44,6 +44,8 @@ public partial class MainWindow : Window
     private ArchiveSortColumn _sortColumn = ArchiveSortColumn.Type;
     private bool _sortAscending = true;
     private Point _dragStartPoint;
+    private bool _canStartDrag;
+    private ArchiveRowItem? _pendingSingleSelectItem;
     private bool _isDraggingOut;
 
     public MainWindow(string? initialArchivePath = null)
@@ -55,7 +57,7 @@ public partial class MainWindow : Window
         _sortAscending = App.Settings.SortAscending;
         UpdateSortHeaderIndicators();
 
-        Closed += (_, _) => DragDropHelper.CleanupAllTempFolders();
+        Closed += (_, _) => DragDropHelper.CleanupPreviewTempFolders();
 
         if (!string.IsNullOrWhiteSpace(initialArchivePath) && File.Exists(initialArchivePath))
         {
@@ -63,7 +65,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task OpenArchiveAsync(string archivePath, string? password = null)
+    private async Task OpenArchiveAsync(string archivePath, string? password = null, string? preserveFolder = null)
     {
         try
         {
@@ -71,7 +73,7 @@ public partial class MainWindow : Window
             var info = await _service.ListArchiveAsync(archivePath, password, App.Settings.DefaultZipCodePage);
             _currentArchive = info;
             _currentPassword = password;
-            _currentFolder = string.Empty;
+            _currentFolder = ResolveValidFolder(info.Entries, preserveFolder);
             SearchBox.Text = string.Empty;
 
             Title = $"{Path.GetFileName(archivePath)} — FZip";
@@ -104,6 +106,26 @@ public partial class MainWindow : Window
         {
             Mouse.OverrideCursor = null;
         }
+    }
+
+    private static string ResolveValidFolder(IReadOnlyList<ArchiveEntry> entries, string? folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder))
+            return string.Empty;
+
+        var normFolder = ArchiveService.NormalizeEntryPath(folder).Trim('/');
+        if (string.IsNullOrEmpty(normFolder))
+            return string.Empty;
+
+        var prefix = normFolder + "/";
+        bool exists = entries.Any(e =>
+        {
+            var norm = ArchiveService.NormalizeEntryPath(e.NormalizedPath).Trim('/');
+            return norm.Equals(normFolder, StringComparison.OrdinalIgnoreCase)
+                || norm.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+        });
+
+        return exists ? normFolder : string.Empty;
     }
 
     private void RefreshFileList()
@@ -470,24 +492,54 @@ public partial class MainWindow : Window
     private async Task AddFilesToCurrentArchiveAsync(IReadOnlyList<string> paths)
     {
         if (_currentArchive == null) return;
+
+        var targetFolder = _currentFolder;
+        var archivePath = _currentArchive.FilePath;
         var progressWin = new ProgressWindow(LocalizationManager.Get("ProgressCompressing")) { Owner = this };
         progressWin.Show();
-        try
+
+        string? password = _currentPassword;
+        bool done = false;
+
+        while (!done)
         {
-            await _service.AddFilesToArchiveAsync(_currentArchive.FilePath, paths, _currentPassword,
-                progressWin.CreateProgress(), progressWin.CancellationToken);
-            progressWin.Close();
-            await OpenArchiveAsync(_currentArchive.FilePath, _currentPassword);
+            try
+            {
+                await _service.AddFilesToArchiveAsync(
+                    archivePath,
+                    paths,
+                    password: password,
+                    targetFolder: targetFolder,
+                    codePageOverride: App.Settings.DefaultZipCodePage,
+                    onConflict: progressWin.AskConflictOnUiThreadAsync,
+                    progress: progressWin.CreateProgress(),
+                    ct: progressWin.CancellationToken);
+                _currentPassword = password;
+                done = true;
+            }
+            catch (ArchivePasswordRequiredException)
+            {
+                var pwdDlg = new PasswordDialog { Owner = progressWin };
+                if (pwdDlg.ShowDialog() == true)
+                    password = pwdDlg.EnteredPassword;
+                else
+                    break;
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(progressWin, ex.Message, "FZip", MessageBoxButton.OK, MessageBoxImage.Error);
+                break;
+            }
         }
-        catch (OperationCanceledException)
-        {
-            progressWin.Close();
-        }
-        catch (Exception ex)
-        {
-            progressWin.Close();
-            MessageBox.Show(this, ex.Message, "FZip", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
+
+        progressWin.Close();
+
+        if (done)
+            await OpenArchiveAsync(archivePath, _currentPassword, preserveFolder: targetFolder);
     }
 
     private async void OnDeleteSelected(object sender, RoutedEventArgs e)
@@ -502,14 +554,18 @@ public partial class MainWindow : Window
         if (MessageBox.Show(this, msg, "FZip", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
 
+        var targetFolder = _currentFolder;
+        var archivePath = _currentArchive.FilePath;
+        var rawToDelete = ArchiveService.ResolveRawEntryPaths(_currentArchive.Entries, selected);
         var progressWin = new ProgressWindow("Deleting...") { Owner = this };
         progressWin.Show();
         try
         {
-            await _service.DeleteEntriesAsync(_currentArchive.FilePath, selected, _currentPassword,
-                progressWin.CreateProgress(), progressWin.CancellationToken);
+            await _service.DeleteEntriesAsync(archivePath, rawToDelete, _currentPassword,
+                progressWin.CreateProgress(), progressWin.CancellationToken,
+                codePage: _currentArchive.DetectedCodePage);
             progressWin.Close();
-            await OpenArchiveAsync(_currentArchive.FilePath, _currentPassword);
+            await OpenArchiveAsync(archivePath, _currentPassword, preserveFolder: targetFolder);
         }
         catch (Exception ex)
         {
@@ -569,11 +625,13 @@ public partial class MainWindow : Window
             try
             {
                 Mouse.OverrideCursor = Cursors.Wait;
+                var rawEntry = ArchiveService.ResolveRawEntryPaths(_currentArchive.Entries, [item.FullPath]).FirstOrDefault()
+                    ?? item.FullPath;
                 var tempFile = await _service.ExtractSingleEntryToTempAsync(
-                    _currentArchive.FilePath, item.FullPath, password, App.Settings.DefaultZipCodePage);
+                    _currentArchive.FilePath, rawEntry, password, App.Settings.DefaultZipCodePage);
                 _currentPassword = password;
                 var dir = Path.GetDirectoryName(tempFile);
-                if (!string.IsNullOrEmpty(dir)) DragDropHelper.TrackTempFolder(dir);
+                if (!string.IsNullOrEmpty(dir)) DragDropHelper.TrackPreviewTempFolder(dir);
                 Process.Start(new ProcessStartInfo(tempFile) { UseShellExecute = true });
                 break;
             }
@@ -645,36 +703,137 @@ public partial class MainWindow : Window
     // ── Bidirectional Drag & Drop: App -> Explorer ──────────────────────
     private void OnListPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
+        _canStartDrag = false;
+        _pendingSingleSelectItem = null;
+
+        if (e.ClickCount != 1)
+            return;
+
+        var listViewItem = FindAncestor<ListViewItem>(e.OriginalSource as DependencyObject);
+        if (listViewItem?.DataContext is not ArchiveRowItem row || row.IsParentLink)
+            return;
+
         _dragStartPoint = e.GetPosition(null);
+        _canStartDrag = true;
+
+        // Preserve multi-selection when the user clicks an already-selected row to drag all selected items
+        if (listViewItem.IsSelected && FileListView.SelectedItems.Count > 1 && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            _pendingSingleSelectItem = row;
+            e.Handled = true;
+        }
     }
 
-    private async void OnListPreviewMouseMove(object sender, MouseEventArgs e)
+    private void OnListPreviewMouseUp(object sender, MouseButtonEventArgs e)
     {
-        if (e.LeftButton != MouseButtonState.Pressed || _isDraggingOut || _currentArchive == null)
+        _canStartDrag = false;
+
+        if (_pendingSingleSelectItem != null)
+        {
+            var clickedRow = _pendingSingleSelectItem;
+            _pendingSingleSelectItem = null;
+            FileListView.SelectedItems.Clear();
+            FileListView.SelectedItem = clickedRow;
+        }
+    }
+
+    private void OnListPreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || !_canStartDrag || _isDraggingOut || _currentArchive == null)
             return;
 
         var pos = e.GetPosition(null);
-        if (Math.Abs(pos.X - _dragStartPoint.X) < SystemParameters.MinimumHorizontalDragDistance * 2 &&
-            Math.Abs(pos.Y - _dragStartPoint.Y) < SystemParameters.MinimumVerticalDragDistance * 2)
+        if (Math.Abs(pos.X - _dragStartPoint.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(pos.Y - _dragStartPoint.Y) < SystemParameters.MinimumVerticalDragDistance)
             return;
 
-        var selected = GetSelectedEntryPaths();
-        if (selected.Count == 0) return;
+        var selectedItems = FileListView.SelectedItems
+            .OfType<ArchiveRowItem>()
+            .Where(r => !r.IsParentLink)
+            .Select(r => new DragOutItem(r.FullPath, r.IsDirectory))
+            .ToList();
+        if (selectedItems.Count == 0)
+            return;
+
+        _canStartDrag = false;
+        _pendingSingleSelectItem = null;
+
+        // If any selected entry is encrypted and password is not yet entered, prompt before starting OLE drag
+        if (string.IsNullOrEmpty(_currentPassword) && HasEncryptedSelection(_currentArchive.Entries, selectedItems))
+        {
+            var pwdDlg = new PasswordDialog { Owner = this };
+            if (pwdDlg.ShowDialog() == true)
+            {
+                _currentPassword = pwdDlg.EnteredPassword;
+                StatusLeftText.Text = LocalizationManager.CurrentLanguage == "ko"
+                    ? "암호가 설정되었습니다. 항목을 다시 드래그하세요."
+                    : "Password set. Please drag the item(s) again.";
+            }
+            return;
+        }
 
         _isDraggingOut = true;
         try
         {
-            await DragDropHelper.StartDragOutAsync(
-                FileListView, _service, _currentArchive.FilePath,
-                selected, _currentPassword, App.Settings.DefaultZipCodePage);
+            DragDropHelper.StartDragOut(
+                FileListView,
+                _service,
+                _currentArchive,
+                selectedItems,
+                _currentPassword);
+        }
+        catch (ArchivePasswordRequiredException)
+        {
+            _currentPassword = null;
+            var pwdDlg = new PasswordDialog { Owner = this };
+            if (pwdDlg.ShowDialog() == true)
+            {
+                _currentPassword = pwdDlg.EnteredPassword;
+                StatusLeftText.Text = LocalizationManager.CurrentLanguage == "ko"
+                    ? "암호가 설정되었습니다. 항목을 다시 드래그하세요."
+                    : "Password set. Please drag the item(s) again.";
+            }
         }
         catch (Exception ex)
         {
-            StatusLeftText.Text = ex.Message;
+            MessageBox.Show(this, ex.Message, "FZip", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
             _isDraggingOut = false;
         }
+    }
+
+    private static bool HasEncryptedSelection(IReadOnlyList<ArchiveEntry> entries, IReadOnlyList<DragOutItem> selectedItems)
+    {
+        foreach (var sel in selectedItems)
+        {
+            var normSel = ArchiveService.NormalizeEntryPath(sel.NormalizedPath).Trim('/');
+            var prefix = normSel + "/";
+            foreach (var entry in entries)
+            {
+                if (!entry.IsEncrypted) continue;
+                var norm = ArchiveService.NormalizeEntryPath(entry.NormalizedPath).Trim('/');
+                if (norm.Equals(normSel, StringComparison.OrdinalIgnoreCase) ||
+                    norm.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static T? FindAncestor<T>(DependencyObject? current) where T : DependencyObject
+    {
+        while (current != null)
+        {
+            if (current is T match)
+                return match;
+            current = current is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(current)
+                : LogicalTreeHelper.GetParent(current);
+        }
+        return null;
     }
 }
