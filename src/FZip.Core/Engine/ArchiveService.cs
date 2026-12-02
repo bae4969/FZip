@@ -143,12 +143,15 @@ public sealed partial class ArchiveService
         Directory.CreateDirectory(destinationDir);
 
         bool hasAnyConflict = HasPotentialConflict(destinationDir, info.Entries, selectedEntries);
+        var rawSelection = selectedEntries is { Count: > 0 }
+            ? ResolveRawEntryPaths(info.Entries, selectedEntries)
+            : null;
         var sevenZip = SevenZipLocator.EnsureSevenZipExe(_customSevenZipPath);
 
         if (!hasAnyConflict || onConflict == null)
         {
             await RunExtractDirectAsync(sevenZip, effectiveArchive, destinationDir, effectiveCodePage,
-                selectedEntries, password, overwriteAll: onConflict == null, progress, ct);
+                rawSelection, password, overwriteAll: onConflict == null, progress, ct);
             return destinationDir;
         }
 
@@ -158,7 +161,7 @@ public sealed partial class ArchiveService
         try
         {
             await RunExtractDirectAsync(sevenZip, effectiveArchive, stagingDir, effectiveCodePage,
-                selectedEntries, password, overwriteAll: true, progress, ct);
+                rawSelection, password, overwriteAll: true, progress, ct);
 
             await MergeStagedFilesAsync(stagingDir, destinationDir, onConflict, progress, ct);
             return destinationDir;
@@ -167,6 +170,113 @@ public sealed partial class ArchiveService
         {
             TryDeleteDirectory(stagingDir);
         }
+    }
+
+    /// <summary>
+    /// Synchronously extracts selected archive entries using already-parsed <see cref="ArchiveInfo"/>
+    /// without re-listing the archive. Intended for OLE delayed drag-out right before DRAGDROP_S_DROP.
+    /// </summary>
+    public void ExtractEntriesDirect(
+        ArchiveInfo archiveInfo,
+        string destinationDir,
+        IReadOnlyList<string> selectedNormalizedPaths,
+        string? password = null,
+        CancellationToken ct = default)
+    {
+        if (selectedNormalizedPaths.Count == 0)
+            return;
+
+        Directory.CreateDirectory(destinationDir);
+        var effectiveArchive = archiveInfo.ResolvedInnerArchivePath ?? archiveInfo.FilePath;
+        if (archiveInfo.ResolvedInnerArchivePath != null && !File.Exists(effectiveArchive))
+        {
+            var reExtracted = EnsureInnerTarExtractedAsync(archiveInfo.FilePath, ct).GetAwaiter().GetResult();
+            effectiveArchive = reExtracted ?? archiveInfo.FilePath;
+        }
+        var effectiveCodePage = archiveInfo.ResolvedInnerArchivePath != null ? null : archiveInfo.DetectedCodePage;
+        var rawSelection = ResolveRawEntryPaths(archiveInfo.Entries, selectedNormalizedPaths);
+        var sevenZip = SevenZipLocator.EnsureSevenZipExe(_customSevenZipPath);
+
+        var listFile = Path.Combine(Path.GetTempPath(), $"fzip_drag_{Guid.NewGuid():N}.txt");
+        try
+        {
+            File.WriteAllLines(listFile, rawSelection, new UTF8Encoding(false));
+
+            var args = new List<string>
+            {
+                "x",
+                $"-o{destinationDir}",
+                "-aoa",
+                "-sccUTF-8",
+                "-scsUTF-8",
+                "-y"
+            };
+
+            if (IsZipLike(effectiveArchive) && effectiveCodePage.HasValue)
+                args.Add($"-mcp={effectiveCodePage.Value}");
+
+            args.Add(string.IsNullOrEmpty(password) ? "-p" : $"-p{password}");
+            args.Add(effectiveArchive);
+            args.Add($"@{listFile}");
+
+            using var proc = CreateSevenZipProcess(sevenZip, args);
+            proc.Start();
+
+            using var reg = ct.Register(() => TryKill(proc));
+            var stdoutTask = Task.Run(() => proc.StandardOutput.ReadToEnd());
+            var stderrTask = Task.Run(() => proc.StandardError.ReadToEnd());
+            proc.WaitForExit();
+            var stdout = stdoutTask.GetAwaiter().GetResult();
+            var stderr = stderrTask.GetAwaiter().GetResult();
+
+            if (proc.ExitCode != 0)
+            {
+                if (SevenZipOutputParser.IsPasswordError(stdout, stderr))
+                    throw new ArchivePasswordRequiredException("Password required or incorrect password.");
+                throw new ArchiveOperationException(
+                    string.IsNullOrWhiteSpace(stderr) ? stdout : stderr, proc.ExitCode);
+            }
+
+            ClearReadOnlyAttributesInDirectory(destinationDir);
+        }
+        finally
+        {
+            try { if (File.Exists(listFile)) File.Delete(listFile); } catch { }
+        }
+    }
+
+    public static List<string> ResolveRawEntryPaths(
+        IReadOnlyList<ArchiveEntry> entries,
+        IReadOnlyList<string> selectedNormalizedPaths)
+    {
+        var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var rawSel in selectedNormalizedPaths)
+        {
+            var sel = NormalizeEntryPath(rawSel).Trim('/');
+            if (string.IsNullOrEmpty(sel))
+                continue;
+
+            bool matched = false;
+            var folderPrefix = sel + "/";
+            foreach (var entry in entries)
+            {
+                var norm = NormalizeEntryPath(entry.NormalizedPath).Trim('/');
+                if (norm.Equals(sel, StringComparison.OrdinalIgnoreCase) ||
+                    norm.StartsWith(folderPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    matched = true;
+                    if (seen.Add(entry.FullPath))
+                        result.Add(entry.FullPath);
+                }
+            }
+
+            if (!matched && seen.Add(sel))
+                result.Add(sel);
+        }
+
+        return result;
     }
 
     public async Task<string> ExtractSingleEntryToTempAsync(
@@ -235,6 +345,7 @@ public sealed partial class ArchiveService
 
             if (options.Format == ArchiveFormat.Tar)
             {
+                DeleteExistingFileIfPresent(options.OutputPath);
                 var tarArgs = new List<string>
                 {
                     "a", "-ttar", "-sccUTF-8", "-scsUTF-8", "-bsp1", "-y",
@@ -244,6 +355,9 @@ public sealed partial class ArchiveService
                 await RunSevenZipWithProgressAsync(sevenZip, tarArgs, progress, ct);
                 return;
             }
+
+            if (string.IsNullOrWhiteSpace(options.SplitVolumeSize))
+                DeleteExistingFileIfPresent(options.OutputPath);
 
             var args = new List<string>
             {
@@ -310,8 +424,7 @@ public sealed partial class ArchiveService
             };
             await RunSevenZipWithProgressAsync(sevenZip, tarArgs, stage1Progress, ct);
 
-            if (File.Exists(options.OutputPath))
-                File.Delete(options.OutputPath);
+            DeleteExistingFileIfPresent(options.OutputPath);
 
             var stage2Progress = progress == null
                 ? null
@@ -337,16 +450,237 @@ public sealed partial class ArchiveService
         string archivePath,
         IReadOnlyList<string> sourcePaths,
         string? password = null,
+        string? targetFolder = null,
+        int? codePageOverride = null,
+        Func<FileConflictInfo, Task<ConflictDecision>>? onConflict = null,
         IProgress<ProgressReport>? progress = null,
         CancellationToken ct = default)
     {
+        if (sourcePaths.Count == 0)
+            return;
+
+        var fullArchivePath = Path.GetFullPath(archivePath);
         var sevenZip = SevenZipLocator.EnsureSevenZipExe(_customSevenZipPath);
+        var folderPrefix = string.IsNullOrWhiteSpace(targetFolder)
+            ? string.Empty
+            : NormalizeEntryPath(targetFolder).Trim('/');
+
+        ArchiveInfo? existingInfo = null;
+        if (File.Exists(fullArchivePath))
+            existingInfo = await ListArchiveAsync(fullArchivePath, password, codePageOverride, ct);
+
+        var existingFiles = new Dictionary<string, ArchiveEntry>(StringComparer.OrdinalIgnoreCase);
+        if (existingInfo != null)
+        {
+            foreach (var entry in existingInfo.Entries)
+            {
+                if (entry.IsDirectory) continue;
+                var norm = NormalizeEntryPath(entry.NormalizedPath).Trim('/');
+                if (!string.IsNullOrEmpty(norm))
+                    existingFiles[norm] = entry;
+            }
+        }
+
+        // Flatten incoming files & empty directories into their planned archive-relative paths
+        var plannedFiles = new List<(string SourceFile, string ArchiveRelPath)>();
+        var plannedEmptyDirs = new List<string>();
+        var reservedPaths = new HashSet<string>(existingFiles.Keys, StringComparer.OrdinalIgnoreCase);
+        var rawEntriesToDelete = new List<string>();
+        var rawEntriesToDeleteSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        ConflictAction? applyAllAction = null;
+        bool hasRenameOrPartialSkip = false;
+        bool isZip = IsZipLike(fullArchivePath);
+        bool archiveUsesNonUtf8CodePage = isZip && existingInfo?.DetectedCodePage is int cp && cp != 65001;
+
+        foreach (var rawSrc in sourcePaths)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (File.Exists(rawSrc))
+            {
+                var relPath = CombineArchivePath(folderPrefix, Path.GetFileName(rawSrc));
+                if (!await ResolveIncomingFileAsync(rawSrc, relPath))
+                    hasRenameOrPartialSkip = true;
+            }
+            else if (Directory.Exists(rawSrc))
+            {
+                var dirName = Path.GetFileName(rawSrc.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                var dirArchivePrefix = CombineArchivePath(folderPrefix, dirName);
+                var subFiles = Directory.GetFiles(rawSrc, "*", SearchOption.AllDirectories);
+                if (subFiles.Length == 0)
+                {
+                    plannedEmptyDirs.Add(dirArchivePrefix);
+                    continue;
+                }
+
+                foreach (var subFile in subFiles)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var relFromDir = Path.GetRelativePath(rawSrc, subFile).Replace('\\', '/');
+                    var relPath = CombineArchivePath(dirArchivePrefix, relFromDir);
+                    if (!await ResolveIncomingFileAsync(subFile, relPath))
+                        hasRenameOrPartialSkip = true;
+                }
+
+                foreach (var subDir in Directory.GetDirectories(rawSrc, "*", SearchOption.AllDirectories))
+                {
+                    if (Directory.GetFileSystemEntries(subDir).Length == 0)
+                    {
+                        var relFromDir = Path.GetRelativePath(rawSrc, subDir).Replace('\\', '/');
+                        plannedEmptyDirs.Add(CombineArchivePath(dirArchivePrefix, relFromDir));
+                    }
+                }
+            }
+        }
+
+        if (plannedFiles.Count == 0 && plannedEmptyDirs.Count == 0)
+            return;
+
+        // Delete existing entries whose raw path/casing/prefix/encoding differs so overwrite never leaves duplicates
+        if (rawEntriesToDelete.Count > 0)
+        {
+            await DeleteEntriesAsync(
+                fullArchivePath,
+                rawEntriesToDelete,
+                password,
+                codePage: archiveUsesNonUtf8CodePage ? existingInfo?.DetectedCodePage : null,
+                progress: null,
+                ct: ct);
+        }
+
+        // Fast path: adding directly at root without renames or partial skips avoids staging copies
+        bool canUseFastPath = string.IsNullOrEmpty(folderPrefix) && !hasRenameOrPartialSkip;
         var listFile = Path.Combine(Path.GetTempPath(), $"fzip_add_{Guid.NewGuid():N}.txt");
+        string? stageDir = null;
         try
         {
-            await File.WriteAllLinesAsync(listFile, sourcePaths, new UTF8Encoding(false), ct);
             var args = new List<string> { "a", "-sccUTF-8", "-scsUTF-8", "-bsp1", "-y" };
-            if (IsZipLike(archivePath)) args.Add("-mcu=on");
+            if (isZip) args.Add("-mcu=on");
+            if (!string.IsNullOrEmpty(password)) args.Add($"-p{password}");
+            args.Add(fullArchivePath);
+
+            if (canUseFastPath)
+            {
+                await File.WriteAllLinesAsync(listFile, sourcePaths, new UTF8Encoding(false), ct);
+                args.Add($"@{listFile}");
+                await RunSevenZipWithProgressAsync(sevenZip, args, progress, ct);
+            }
+            else
+            {
+                stageDir = Path.Combine(Path.GetTempPath(), "FZip_AddStage", Guid.NewGuid().ToString("N")[..8]);
+                Directory.CreateDirectory(stageDir);
+
+                var stageRelEntries = new List<string>();
+                foreach (var (srcFile, archiveRel) in plannedFiles)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var osRel = archiveRel.Replace('/', Path.DirectorySeparatorChar);
+                    var stagedTarget = Path.Combine(stageDir, osRel);
+                    var parent = Path.GetDirectoryName(stagedTarget);
+                    if (!string.IsNullOrEmpty(parent))
+                        Directory.CreateDirectory(parent);
+
+                    File.Copy(srcFile, stagedTarget, overwrite: true);
+                    ClearReadOnlyAttribute(stagedTarget);
+                    stageRelEntries.Add(osRel);
+                }
+
+                foreach (var emptyDir in plannedEmptyDirs)
+                {
+                    var osRel = emptyDir.Replace('/', Path.DirectorySeparatorChar);
+                    Directory.CreateDirectory(Path.Combine(stageDir, osRel));
+                    stageRelEntries.Add(osRel);
+                }
+
+                await File.WriteAllLinesAsync(listFile, stageRelEntries, new UTF8Encoding(false), ct);
+                args.Add($"@{listFile}");
+                await RunSevenZipWithProgressAsync(sevenZip, args, progress, ct, workingDirectory: stageDir);
+            }
+        }
+        finally
+        {
+            try { if (File.Exists(listFile)) File.Delete(listFile); } catch { }
+            if (stageDir != null)
+                TryDeleteDirectory(stageDir);
+        }
+
+        async Task<bool> ResolveIncomingFileAsync(string srcFile, string targetArchiveRel)
+        {
+            if (existingFiles.TryGetValue(targetArchiveRel, out var existingEntry))
+            {
+                ConflictAction action;
+                if (onConflict == null)
+                {
+                    action = ConflictAction.Overwrite;
+                }
+                else if (applyAllAction.HasValue)
+                {
+                    action = applyAllAction.Value;
+                }
+                else
+                {
+                    var incomingFi = new FileInfo(srcFile);
+                    var decision = await onConflict(new FileConflictInfo(
+                        targetArchiveRel,
+                        targetArchiveRel,
+                        existingEntry.Size,
+                        existingEntry.Modified ?? DateTime.MinValue,
+                        incomingFi.Length,
+                        incomingFi.LastWriteTime));
+                    action = decision.Action;
+                    if (decision.ApplyToAll && action != ConflictAction.Cancel)
+                        applyAllAction = action;
+                }
+
+                switch (action)
+                {
+                    case ConflictAction.Overwrite:
+                    {
+                        var existingRawNorm = existingEntry.FullPath.Replace('\\', '/');
+                        bool needsPreDelete = archiveUsesNonUtf8CodePage
+                            || !string.Equals(existingRawNorm, targetArchiveRel, StringComparison.Ordinal);
+                        if (needsPreDelete && rawEntriesToDeleteSet.Add(existingEntry.FullPath))
+                            rawEntriesToDelete.Add(existingEntry.FullPath);
+
+                        plannedFiles.Add((srcFile, targetArchiveRel));
+                        reservedPaths.Add(targetArchiveRel);
+                        return true;
+                    }
+                    case ConflictAction.Skip:
+                        return false;
+                    case ConflictAction.Rename:
+                    {
+                        var uniqueRel = GenerateUniqueArchivePath(targetArchiveRel, reservedPaths);
+                        plannedFiles.Add((srcFile, uniqueRel));
+                        reservedPaths.Add(uniqueRel);
+                        return false;
+                    }
+                    case ConflictAction.Cancel:
+                        throw new OperationCanceledException("Cancelled by user during archive conflict.");
+                }
+            }
+
+            plannedFiles.Add((srcFile, targetArchiveRel));
+            reservedPaths.Add(targetArchiveRel);
+            return true;
+        }
+    }
+
+    public async Task DeleteEntriesAsync(
+        string archivePath,
+        IReadOnlyList<string> entryPaths,
+        string? password = null,
+        IProgress<ProgressReport>? progress = null,
+        CancellationToken ct = default,
+        int? codePage = null)
+    {
+        var sevenZip = SevenZipLocator.EnsureSevenZipExe(_customSevenZipPath);
+        var listFile = Path.Combine(Path.GetTempPath(), $"fzip_del_{Guid.NewGuid():N}.txt");
+        try
+        {
+            await File.WriteAllLinesAsync(listFile, entryPaths, new UTF8Encoding(false), ct);
+            var args = new List<string> { "d", "-sccUTF-8", "-scsUTF-8", "-bsp1", "-y" };
+            if (IsZipLike(archivePath) && codePage.HasValue) args.Add($"-mcp={codePage.Value}");
             if (!string.IsNullOrEmpty(password)) args.Add($"-p{password}");
             args.Add(archivePath);
             args.Add($"@{listFile}");
@@ -358,28 +692,29 @@ public sealed partial class ArchiveService
         }
     }
 
-    public async Task DeleteEntriesAsync(
-        string archivePath,
-        IReadOnlyList<string> entryPaths,
-        string? password = null,
-        IProgress<ProgressReport>? progress = null,
-        CancellationToken ct = default)
+    private static string CombineArchivePath(params string[] parts)
     {
-        var sevenZip = SevenZipLocator.EnsureSevenZipExe(_customSevenZipPath);
-        var listFile = Path.Combine(Path.GetTempPath(), $"fzip_del_{Guid.NewGuid():N}.txt");
-        try
+        var nonEmpty = parts
+            .Select(p => p.Replace('\\', '/').Trim('/'))
+            .Where(p => !string.IsNullOrEmpty(p));
+        return string.Join("/", nonEmpty);
+    }
+
+    private static string GenerateUniqueArchivePath(string archiveRelPath, HashSet<string> reservedPaths)
+    {
+        var slash = archiveRelPath.LastIndexOf('/');
+        var dir = slash >= 0 ? archiveRelPath[..slash] : string.Empty;
+        var fileName = slash >= 0 ? archiveRelPath[(slash + 1)..] : archiveRelPath;
+        var name = Path.GetFileNameWithoutExtension(fileName);
+        var ext = Path.GetExtension(fileName);
+
+        for (int i = 2; i < 10000; i++)
         {
-            await File.WriteAllLinesAsync(listFile, entryPaths, new UTF8Encoding(false), ct);
-            var args = new List<string> { "d", "-sccUTF-8", "-scsUTF-8", "-bsp1", "-y" };
-            if (!string.IsNullOrEmpty(password)) args.Add($"-p{password}");
-            args.Add(archivePath);
-            args.Add($"@{listFile}");
-            await RunSevenZipWithProgressAsync(sevenZip, args, progress, ct);
+            var candidate = CombineArchivePath(dir, $"{name} ({i}){ext}");
+            if (!reservedPaths.Contains(candidate))
+                return candidate;
         }
-        finally
-        {
-            try { if (File.Exists(listFile)) File.Delete(listFile); } catch { }
-        }
+        return CombineArchivePath(dir, $"{name}_{Guid.NewGuid():N}{ext}");
     }
 
     public static string GenerateUniqueFilePath(string existingPath)
@@ -625,6 +960,7 @@ public sealed partial class ArchiveService
                 switch (action)
                 {
                     case ConflictAction.Overwrite:
+                        ClearReadOnlyAttribute(targetFile);
                         File.Move(stagedFile, targetFile, overwrite: true);
                         break;
                     case ConflictAction.Skip:
@@ -667,9 +1003,10 @@ public sealed partial class ArchiveService
         string sevenZip,
         IReadOnlyList<string> args,
         IProgress<ProgressReport>? progress,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? workingDirectory = null)
     {
-        using var proc = CreateSevenZipProcess(sevenZip, args);
+        using var proc = CreateSevenZipProcess(sevenZip, args, workingDirectory);
         proc.Start();
 
         using var reg = ct.Register(() => TryKill(proc));
@@ -732,7 +1069,10 @@ public sealed partial class ArchiveService
         progress?.Report(new ProgressReport(100, string.Empty, "100%"));
     }
 
-    private static Process CreateSevenZipProcess(string sevenZip, IReadOnlyList<string> args)
+    private static Process CreateSevenZipProcess(
+        string sevenZip,
+        IReadOnlyList<string> args,
+        string? workingDirectory = null)
     {
         var psi = new ProcessStartInfo
         {
@@ -744,6 +1084,8 @@ public sealed partial class ArchiveService
             StandardOutputEncoding = System.Text.Encoding.UTF8,
             StandardErrorEncoding = System.Text.Encoding.UTF8
         };
+        if (!string.IsNullOrEmpty(workingDirectory))
+            psi.WorkingDirectory = workingDirectory;
         foreach (var a in args)
             psi.ArgumentList.Add(a);
         return new Process { StartInfo = psi };
@@ -766,12 +1108,47 @@ public sealed partial class ArchiveService
         catch { }
     }
 
+    private static void DeleteExistingFileIfPresent(string path)
+    {
+        if (!File.Exists(path)) return;
+        ClearReadOnlyAttribute(path);
+        File.Delete(path);
+    }
+
+    public static void ClearReadOnlyAttribute(string path)
+    {
+        try
+        {
+            var attrs = File.GetAttributes(path);
+            if ((attrs & FileAttributes.ReadOnly) != 0)
+                File.SetAttributes(path, attrs & ~FileAttributes.ReadOnly);
+        }
+        catch { }
+    }
+
+    public static void ClearReadOnlyAttributesInDirectory(string dirPath)
+    {
+        if (!Directory.Exists(dirPath)) return;
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(dirPath, "*", SearchOption.AllDirectories))
+                ClearReadOnlyAttribute(file);
+            foreach (var dir in Directory.EnumerateDirectories(dirPath, "*", SearchOption.AllDirectories))
+                ClearReadOnlyAttribute(dir);
+            ClearReadOnlyAttribute(dirPath);
+        }
+        catch { }
+    }
+
     private static void TryDeleteDirectory(string path)
     {
         try
         {
             if (Directory.Exists(path))
+            {
+                ClearReadOnlyAttributesInDirectory(path);
                 Directory.Delete(path, recursive: true);
+            }
         }
         catch { }
     }
