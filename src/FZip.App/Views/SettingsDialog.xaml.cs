@@ -49,6 +49,11 @@ public partial class SettingsDialog : Window
 
         ApplyActiveTab("General");
         Loaded += async (_, _) => await RefreshIntegrationStatusAsync();
+        Activated += (_, _) =>
+        {
+            if (IsLoaded && _activeTab == "Integration")
+                RefreshAssociationStatusUi();
+        };
     }
 
     private string CurrentExePath => Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName ?? "FZip.exe";
@@ -69,6 +74,9 @@ public partial class SettingsDialog : Window
         StyleTabButton(TabBtnGeneral, tab == "General");
         StyleTabButton(TabBtnIntegration, tab == "Integration");
         StyleTabButton(TabBtnAbout, tab == "About");
+
+        if (tab == "Integration" && IsLoaded)
+            RefreshAssociationStatusUi();
     }
 
     private void StyleTabButton(Button btn, bool active)
@@ -92,13 +100,69 @@ public partial class SettingsDialog : Window
 
     private async Task RefreshIntegrationStatusAsync()
     {
-        bool assoc = FileAssociationService.IsRegistered();
+        RefreshAssociationStatusUi();
         bool legacy = LegacyContextMenuService.IsRegistered();
         bool win11 = await Win11ContextMenuService.IsRegisteredAsync();
 
-        SetStatusBadge(BadgeAssoc, BadgeAssocText, assoc);
         SetStatusBadge(BadgeLegacy, BadgeLegacyText, legacy);
         SetStatusBadge(BadgeWin11, BadgeWin11Text, win11);
+    }
+
+    private IReadOnlyList<ExtensionAssociationStatus> RefreshAssociationStatusUi()
+    {
+        var statuses = FileAssociationService.GetExtensionStatuses();
+        bool ko = LocalizationManager.CurrentLanguage == "ko";
+        int total = statuses.Count;
+        int effectiveCount = statuses.Count(s => s.IsEffectiveDefaultFZip);
+        int registeredCount = statuses.Count(s => s.IsRegisteredByFZip);
+
+        if (effectiveCount == total && total > 0)
+        {
+            var successColor = (Color)FindResource("BaeSuccessColor");
+            BadgeAssoc.Background = new SolidColorBrush(Color.FromArgb(38, successColor.R, successColor.G, successColor.B));
+            BadgeAssocText.Foreground = (Brush)FindResource("BaeSuccess");
+            BadgeAssocText.Text = ko ? $"● {effectiveCount}/{total} 연결됨" : $"● {effectiveCount}/{total} linked";
+        }
+        else if (registeredCount > 0 || effectiveCount > 0)
+        {
+            var warnColor = (Color)FindResource("BaeWarnColor");
+            BadgeAssoc.Background = new SolidColorBrush(Color.FromArgb(32, warnColor.R, warnColor.G, warnColor.B));
+            BadgeAssocText.Foreground = (Brush)FindResource("BaeWarn");
+            BadgeAssocText.Text = ko ? $"● {effectiveCount}/{total} 연결됨" : $"● {effectiveCount}/{total} linked";
+        }
+        else
+        {
+            BadgeAssoc.Background = (Brush)FindResource("BaeSurfaceAlt");
+            BadgeAssocText.Foreground = (Brush)FindResource("BaeTextDim");
+            BadgeAssocText.Text = "○ " + LocalizationManager.Get("StatusNotRegistered");
+        }
+
+        BadgeAssoc.ToolTip = BuildAssociationSummaryTooltip(statuses, ko);
+        return statuses;
+    }
+
+    private static string BuildAssociationSummaryTooltip(IReadOnlyList<ExtensionAssociationStatus> statuses, bool ko)
+    {
+        var lines = new List<string>();
+        var linked = statuses.Where(s => s.IsEffectiveDefaultFZip).Select(s => s.Extension).ToList();
+        var locked = statuses.Where(s => s.IsLockedByOtherApp)
+            .Select(s => $"{s.Extension} ({FileAssociationService.FormatProgIdDisplayName(s.EffectiveProgId, ko)})")
+            .ToList();
+        var unassigned = statuses.Where(s => !s.IsEffectiveDefaultFZip && !s.IsLockedByOtherApp)
+            .Select(s => s.Extension)
+            .ToList();
+
+        if (linked.Count > 0)
+            lines.Add(ko ? $"FZip 연결 ({linked.Count}): {string.Join(", ", linked)}"
+                         : $"Linked to FZip ({linked.Count}): {string.Join(", ", linked)}");
+        if (locked.Count > 0)
+            lines.Add(ko ? $"다른 앱 고정 ({locked.Count}): {string.Join(", ", locked)}"
+                         : $"Locked to other app ({locked.Count}): {string.Join(", ", locked)}");
+        if (unassigned.Count > 0)
+            lines.Add(ko ? $"미연결 ({unassigned.Count}): {string.Join(", ", unassigned)}"
+                         : $"Unassigned ({unassigned.Count}): {string.Join(", ", unassigned)}");
+
+        return string.Join("\n", lines);
     }
 
     private void SetStatusBadge(Border badge, TextBlock label, bool registered)
@@ -150,15 +214,30 @@ public partial class SettingsDialog : Window
         IntegrationFeedbackText.Visibility = string.IsNullOrWhiteSpace(message) ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private async void OnRegisterAssoc(object sender, RoutedEventArgs e)
+    private void OnConnectAllAssoc(object sender, RoutedEventArgs e)
     {
         try
         {
-            FileAssociationService.Register(CurrentExePath);
-            await RefreshIntegrationStatusAsync();
-            ShowIntegrationFeedback(LocalizationManager.CurrentLanguage == "ko"
-                ? "확장자가 등록되었습니다. 이미 다른 앱에 고정된 확장자(.zip 등)는 '기본 앱' 버튼에서 지정해 주세요."
-                : "Extensions registered. Use 'Default Apps' for extensions already locked to another app.");
+            FileAssociationService.RegisterAll(CurrentExePath);
+            var statuses = RefreshAssociationStatusUi();
+            int total = statuses.Count;
+            int linked = statuses.Count(s => s.IsEffectiveDefaultFZip);
+            int locked = statuses.Count(s => s.IsLockedByOtherApp);
+            bool ko = LocalizationManager.CurrentLanguage == "ko";
+
+            if (locked == 0)
+            {
+                ShowIntegrationFeedback(ko
+                    ? $"모든 확장자({total}개)가 FZip으로 연결되었습니다."
+                    : $"All {total} extensions are now linked to FZip.");
+            }
+            else
+            {
+                FileAssociationService.OpenWindowsDefaultAppsSettings();
+                ShowIntegrationFeedback(ko
+                    ? $"{total}개 확장자를 등록했습니다(즉시 연결 {linked}개). 다른 앱에 고정된 {locked}개 확장자는 열린 Windows 기본 앱 창에서 FZip으로 지정해 주세요."
+                    : $"Registered all {total} extensions ({linked} linked immediately). Assign the remaining {locked} app-locked extension(s) to FZip in Windows Default Apps.");
+            }
         }
         catch (Exception ex)
         {
@@ -166,10 +245,10 @@ public partial class SettingsDialog : Window
         }
     }
 
-    private async void OnUnregisterAssoc(object sender, RoutedEventArgs e)
+    private void OnUnregisterAssoc(object sender, RoutedEventArgs e)
     {
         FileAssociationService.Unregister();
-        await RefreshIntegrationStatusAsync();
+        RefreshAssociationStatusUi();
         ShowIntegrationFeedback(LocalizationManager.CurrentLanguage == "ko"
             ? "확장자 연결이 해제되었습니다."
             : "File associations removed.");

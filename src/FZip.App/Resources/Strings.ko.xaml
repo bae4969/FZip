@@ -82,10 +82,11 @@
     <sys:String x:Key="ThemeSystem">시스템 설정 따름</sys:String>
     <sys:String x:Key="SettingsLang">언어 (Language)</sys:String>
     <sys:String x:Key="SettingsIntegration">Windows 통합 (확장자 · 우클릭 메뉴)</sys:String>
-    <sys:String x:Key="SettingsAssocDesc">사용자 영역(HKCU)에 .zip, .7z, .rar 등 확장자를 등록합니다.</sys:String>
+    <sys:String x:Key="SettingsAssocDesc">사용자 영역(HKCU)에 압축 확장자를 등록합니다. Windows 11에서 이미 다른 앱에 고정된 확장자는 Windows 기본 앱 설정에서 최종 확인이 필요합니다.</sys:String>
     <sys:String x:Key="BtnRegisterAssoc">확장자 자동 연결 등록</sys:String>
     <sys:String x:Key="BtnUnregisterAssoc">확장자 연결 해제</sys:String>
     <sys:String x:Key="BtnOpenDefaultApps">Windows 기본 앱 설정 열기</sys:String>
+    <sys:String x:Key="BtnConnectAllAssoc">모든 확장자 연결</sys:String>
     <sys:String x:Key="SettingsLegacyMenuDesc">관리자 권한 없이 즉시 등록되는 기본 우클릭 메뉴 (Shift+F10 / 클래식 메뉴).</sys:String>
     <sys:String x:Key="BtnRegisterLegacy">구형 우클릭 메뉴 등록</sys:String>
     <sys:String x:Key="BtnUnregisterLegacy">구형 우클릭 메뉴 해제</sys:String>
