@@ -98,6 +98,7 @@
                       KeyDown="OnListKeyDown"
                       Visibility="Collapsed">
                 <ListView.Resources>
+                    <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="Transparent"/>
                     <Style TargetType="GridViewColumnHeader">
                         <Setter Property="Background" Value="{DynamicResource BaeBgAlt}"/>
                         <Setter Property="Foreground" Value="{DynamicResource BaeTextMuted}"/>

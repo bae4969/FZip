@@ -120,13 +120,14 @@
                             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
                                 <TextBlock Text="{DynamicResource SettingsAssocTitle}" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center"/>
                                 <Control Style="{StaticResource InfoMark}" Margin="3,0,0,0" ToolTip="{DynamicResource SettingsAssocDesc}"/>
-                                <Border x:Name="BadgeAssoc" CornerRadius="10" Padding="8,2" Margin="6,0,0,0" VerticalAlignment="Center">
+                                <Border x:Name="BadgeAssoc" CornerRadius="10" Padding="8,2" Margin="6,0,0,0" VerticalAlignment="Center"
+                                        ToolTipService.InitialShowDelay="0" ToolTipService.BetweenShowDelay="0" ToolTipService.ShowDuration="15000">
                                     <TextBlock x:Name="BadgeAssocText" FontSize="11" FontWeight="SemiBold"/>
                                 </Border>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource BtnRegisterShort}"
-                                        Click="OnRegisterAssoc" Padding="12,6" MinHeight="30" Margin="0,0,6,0"/>
+                                <Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource BtnConnectAllAssoc}"
+                                        Click="OnConnectAllAssoc" Padding="12,6" MinHeight="30" Margin="0,0,6,0"/>
                                 <Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource BtnUnregisterShort}"
                                         Click="OnUnregisterAssoc" Padding="10,6" MinHeight="30" Margin="0,0,6,0"/>
                                 <Button Style="{StaticResource GhostButton}" Content="{DynamicResource BtnDefaultAppsShort}"

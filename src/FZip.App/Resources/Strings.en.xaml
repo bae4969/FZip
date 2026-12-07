@@ -82,10 +82,11 @@
     <sys:String x:Key="ThemeSystem">Follow System</sys:String>
     <sys:String x:Key="SettingsLang">Language</sys:String>
     <sys:String x:Key="SettingsIntegration">Windows Integration (Extensions &amp; Context Menu)</sys:String>
-    <sys:String x:Key="SettingsAssocDesc">Register .zip, .7z, .rar and more in user registry (HKCU).</sys:String>
+    <sys:String x:Key="SettingsAssocDesc">Registers archive extensions in user registry (HKCU). On Windows 11, extensions already locked to another app require confirmation in Windows Default Apps.</sys:String>
     <sys:String x:Key="BtnRegisterAssoc">Register Extensions</sys:String>
     <sys:String x:Key="BtnUnregisterAssoc">Unregister Extensions</sys:String>
     <sys:String x:Key="BtnOpenDefaultApps">Open Windows Default Apps</sys:String>
+    <sys:String x:Key="BtnConnectAllAssoc">Connect All</sys:String>
     <sys:String x:Key="SettingsLegacyMenuDesc">Classic context menu registered in HKCU without admin rights (Shift+F10).</sys:String>
     <sys:String x:Key="BtnRegisterLegacy">Register Classic Menu</sys:String>
     <sys:String x:Key="BtnUnregisterLegacy">Unregister Classic Menu</sys:String>
