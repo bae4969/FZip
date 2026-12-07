@@ -27,6 +27,11 @@
     <Color x:Key="BaeSuccessColor">#6CCB5F</Color>
     <Color x:Key="BaeWarnColor">#FDE047</Color>
 
+    <Color x:Key="BaeScrollTrackColor">#00000000</Color>
+    <Color x:Key="BaeScrollThumbColor">#48FFFFFF</Color>
+    <Color x:Key="BaeScrollThumbHoverColor">#78FFFFFF</Color>
+    <Color x:Key="BaeScrollThumbDragColor">#B0C4B5FD</Color>
+
     <SolidColorBrush x:Key="BaeAccent" Color="{StaticResource BaeAccentColor}"/>
     <SolidColorBrush x:Key="BaeAccentHover" Color="{StaticResource BaeAccentHoverColor}"/>
     <SolidColorBrush x:Key="BaeAccentPress" Color="{StaticResource BaeAccentPressColor}"/>
@@ -52,4 +57,9 @@
     <SolidColorBrush x:Key="BaeDanger" Color="{StaticResource BaeDangerColor}"/>
     <SolidColorBrush x:Key="BaeSuccess" Color="{StaticResource BaeSuccessColor}"/>
     <SolidColorBrush x:Key="BaeWarn" Color="{StaticResource BaeWarnColor}"/>
+
+    <SolidColorBrush x:Key="BaeScrollTrack" Color="{StaticResource BaeScrollTrackColor}"/>
+    <SolidColorBrush x:Key="BaeScrollThumb" Color="{StaticResource BaeScrollThumbColor}"/>
+    <SolidColorBrush x:Key="BaeScrollThumbHover" Color="{StaticResource BaeScrollThumbHoverColor}"/>
+    <SolidColorBrush x:Key="BaeScrollThumbDrag" Color="{StaticResource BaeScrollThumbDragColor}"/>
 </ResourceDictionary>
