@@ -339,7 +339,7 @@ public sealed partial class ArchiveService
 
             if (options.Format == ArchiveFormat.TarGz)
             {
-                await CompressTarGzAsync(sevenZip, listFile, options, progress, ct);
+                await CompressTarGzAsync(sevenZip, sourcePaths, listFile, options, progress, ct);
                 return;
             }
 
@@ -352,7 +352,8 @@ public sealed partial class ArchiveService
                     options.OutputPath,
                     $"@{listFile}"
                 };
-                await RunSevenZipWithProgressAsync(sevenZip, tarArgs, progress, ct);
+                await WithSourcePrewarmAsync(sourcePaths,
+                    () => RunSevenZipWithProgressAsync(sevenZip, tarArgs, progress, ct), ct);
                 return;
             }
 
@@ -390,7 +391,8 @@ public sealed partial class ArchiveService
             args.Add(options.OutputPath);
             args.Add($"@{listFile}");
 
-            await RunSevenZipWithProgressAsync(sevenZip, args, progress, ct);
+            await WithSourcePrewarmAsync(sourcePaths,
+                () => RunSevenZipWithProgressAsync(sevenZip, args, progress, ct), ct);
         }
         finally
         {
@@ -400,6 +402,7 @@ public sealed partial class ArchiveService
 
     private static async Task CompressTarGzAsync(
         string sevenZip,
+        IReadOnlyList<string> sourcePaths,
         string listFile,
         CompressOptions options,
         IProgress<ProgressReport>? progress,
@@ -422,7 +425,8 @@ public sealed partial class ArchiveService
                 tempTar,
                 $"@{listFile}"
             };
-            await RunSevenZipWithProgressAsync(sevenZip, tarArgs, stage1Progress, ct);
+            await WithSourcePrewarmAsync(sourcePaths,
+                () => RunSevenZipWithProgressAsync(sevenZip, tarArgs, stage1Progress, ct), ct);
 
             DeleteExistingFileIfPresent(options.OutputPath);
 
@@ -563,7 +567,8 @@ public sealed partial class ArchiveService
             {
                 await File.WriteAllLinesAsync(listFile, sourcePaths, new UTF8Encoding(false), ct);
                 args.Add($"@{listFile}");
-                await RunSevenZipWithProgressAsync(sevenZip, args, progress, ct);
+                await WithSourcePrewarmAsync(sourcePaths,
+                    () => RunSevenZipWithProgressAsync(sevenZip, args, progress, ct), ct);
             }
             else
             {
@@ -571,19 +576,23 @@ public sealed partial class ArchiveService
                 Directory.CreateDirectory(stageDir);
 
                 var stageRelEntries = new List<string>();
-                foreach (var (srcFile, archiveRel) in plannedFiles)
+                await WithSourcePrewarmAsync(plannedFiles.Select(f => f.SourceFile), () =>
                 {
-                    ct.ThrowIfCancellationRequested();
-                    var osRel = archiveRel.Replace('/', Path.DirectorySeparatorChar);
-                    var stagedTarget = Path.Combine(stageDir, osRel);
-                    var parent = Path.GetDirectoryName(stagedTarget);
-                    if (!string.IsNullOrEmpty(parent))
-                        Directory.CreateDirectory(parent);
+                    foreach (var (srcFile, archiveRel) in plannedFiles)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        var osRel = archiveRel.Replace('/', Path.DirectorySeparatorChar);
+                        var stagedTarget = Path.Combine(stageDir, osRel);
+                        var parent = Path.GetDirectoryName(stagedTarget);
+                        if (!string.IsNullOrEmpty(parent))
+                            Directory.CreateDirectory(parent);
 
-                    File.Copy(srcFile, stagedTarget, overwrite: true);
-                    ClearReadOnlyAttribute(stagedTarget);
-                    stageRelEntries.Add(osRel);
-                }
+                        File.Copy(srcFile, stagedTarget, overwrite: true);
+                        ClearReadOnlyAttribute(stagedTarget);
+                        stageRelEntries.Add(osRel);
+                    }
+                    return Task.CompletedTask;
+                }, ct);
 
                 foreach (var emptyDir in plannedEmptyDirs)
                 {
@@ -594,7 +603,8 @@ public sealed partial class ArchiveService
 
                 await File.WriteAllLinesAsync(listFile, stageRelEntries, new UTF8Encoding(false), ct);
                 args.Add($"@{listFile}");
-                await RunSevenZipWithProgressAsync(sevenZip, args, progress, ct, workingDirectory: stageDir);
+                await WithSourcePrewarmAsync([stageDir],
+                    () => RunSevenZipWithProgressAsync(sevenZip, args, progress, ct, workingDirectory: stageDir), ct);
             }
         }
         finally
@@ -997,6 +1007,84 @@ public sealed partial class ArchiveService
         await proc.WaitForExitAsync(ct);
 
         return (proc.ExitCode, await stdoutTask, await stderrTask);
+    }
+
+    /// <summary>
+    /// Runs <paramref name="work"/> while opening the source files in parallel in the background.
+    /// 7-Zip opens inputs one at a time, and the first open of a file can take milliseconds (on-access
+    /// antivirus scan), which starves its encoder threads when there are many small files.
+    /// Best effort: unreadable files are skipped here and reported by 7-Zip itself.
+    /// </summary>
+    private static async Task WithSourcePrewarmAsync(IEnumerable<string> sources, Func<Task> work, CancellationToken ct)
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var token = cts.Token;
+        var files = EnumerateSourceFiles(sources).GetEnumerator();
+
+        // Dedicated threads: blocking opens must not starve the thread pool that pumps 7-Zip's output.
+        var workers = Enumerable.Range(0, Math.Clamp(Environment.ProcessorCount, 8, 32))
+            .Select(_ => Task.Factory.StartNew(
+                Prewarm, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default))
+            .ToArray();
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            cts.Cancel();
+            // Bounded wait so that an open stuck on slow network/cloud storage cannot block completion or cancel.
+            await Task.WhenAny(Task.WhenAll(workers), Task.Delay(TimeSpan.FromSeconds(2)));
+        }
+
+        void Prewarm()
+        {
+            Span<byte> probe = stackalloc byte[1];
+            try
+            {
+                while (!token.IsCancellationRequested)
+                {
+                    string path;
+                    lock (files)
+                    {
+                        if (!files.MoveNext()) return;
+                        path = files.Current;
+                    }
+
+                    try
+                    {
+                        using var handle = File.OpenHandle(
+                            path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                        RandomAccess.Read(handle, probe, 0);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+                    {
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // Enumeration failed (e.g. folder removed meanwhile): prewarming is optional, 7-Zip decides.
+            }
+        }
+    }
+
+    private static IEnumerable<string> EnumerateSourceFiles(IEnumerable<string> sources)
+    {
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = true,
+            AttributesToSkip = FileAttributes.ReparsePoint
+        };
+        foreach (var source in sources)
+        {
+            if (!Directory.Exists(source))
+                yield return source;
+            else
+                foreach (var file in Directory.EnumerateFiles(source, "*", options))
+                    yield return file;
+        }
     }
 
     private static async Task RunSevenZipWithProgressAsync(
