@@ -116,6 +116,51 @@ public sealed class ArchiveServiceTests
         }
     }
 
+    [Theory]
+    [InlineData(ArchiveFormat.Zip, "many.zip")]
+    [InlineData(ArchiveFormat.SevenZip, "many.7z")]
+    [InlineData(ArchiveFormat.Tar, "many.tar")]
+    [InlineData(ArchiveFormat.TarGz, "many.tar.gz")]
+    public async Task Compress_And_Add_ManySmallFiles_RoundTripsIntact(ArchiveFormat format, string archiveName)
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "FZipTests_" + Guid.NewGuid().ToString("N"));
+        var srcDir = Path.Combine(tempDir, "src");
+        try
+        {
+            for (int i = 0; i < 300; i++)
+            {
+                var file = Path.Combine(srcDir, $"폴더{i % 7}", $"f{i}.txt");
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                await File.WriteAllTextAsync(file, $"content-{i}");
+            }
+
+            var service = new ArchiveService();
+            var archive = Path.Combine(tempDir, archiveName);
+            await service.CompressAsync([srcDir], new CompressOptions { OutputPath = archive, Format = format });
+
+            // Sources must not stay open once compression has returned
+            foreach (var file in Directory.GetFiles(srcDir, "*", SearchOption.AllDirectories))
+                using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+
+            if (format != ArchiveFormat.TarGz)
+                await service.AddFilesToArchiveAsync(archive, [srcDir], targetFolder: "added");
+
+            var outDir = Path.Combine(tempDir, "out");
+            await service.ExtractAsync(archive, ExtractMode.CustomDirectory, outDir);
+            string[] roots = format == ArchiveFormat.TarGz ? ["src"] : ["src", "added/src"];
+            foreach (var root in roots)
+            {
+                Assert.Equal(300, Directory.GetFiles(Path.Combine(outDir, root), "*", SearchOption.AllDirectories).Length);
+                for (int i = 0; i < 300; i++)
+                    Assert.Equal($"content-{i}", await File.ReadAllTextAsync(Path.Combine(outDir, root, $"폴더{i % 7}", $"f{i}.txt")));
+            }
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task ConflictResolution_Overwrite_Skip_Rename_And_ApplyAll()
     {
